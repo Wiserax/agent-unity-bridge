@@ -151,7 +151,8 @@ namespace AgentBridge
         /// <summary>True once the editor has been free of compiling and importing for <paramref name="quietSeconds"/>.</summary>
         public static bool Settled(RunningState s, double minSeconds, double quietSeconds)
         {
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            bool compiling = EditorApplication.isCompiling && !EditorApplication.isPlaying;
+            if (compiling || EditorApplication.isUpdating)
             {
                 s.lastBusyUtc = Bridge.Now();
                 Bridge.MarkDirty();
@@ -254,6 +255,13 @@ namespace AgentBridge
 
         private static void StartRefresh(RunningState s)
         {
+            if (EditorApplication.isPlaying)
+            {
+                Bridge.Finish("blocked", "Play mode is on: changed scripts compile when Play ends. Send stop first, then refresh " +
+                    "(a probe needs no compile at all: unity-bridge run)");
+                return;
+            }
+
             s.compileStartsAtStart = Bridge.LoadCompileStore().starts;
             SetPhase(s, "importing", "refresh: importing changed files");
             AssetDatabase.Refresh();

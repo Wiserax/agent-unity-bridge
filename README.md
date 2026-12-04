@@ -101,6 +101,27 @@ or `unity-bridge run file.cs` for anything else. Take a screenshot only as final
 where the game is. One `run` with yields can do a whole check in one call.
 ```
 
+## Agents that forget still use it right
+
+Instructions get lost: a new session, a compacted context, a worker started in another folder. So the bridge does not rely on them alone.
+
+- **The tool teaches.** A compile that included a new throwaway script, three screenshots in a row, or the same call five times in a minute each get a `tip:` line naming the cheaper command, on the very call where it happens.
+- **Hooks for Claude Code.** `unity-bridge hook remind` prints the rules at session start and after every compaction; `unity-bridge hook guard` blocks shell commands that start, script or kill Unity directly. In `settings.json`:
+
+```json
+"hooks": {
+  "SessionStart": [{ "hooks": [{ "type": "command", "command": "unity-bridge hook remind" }] }],
+  "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "unity-bridge hook guard" }] }]
+}
+```
+
+- **The editor protects a person who is playing.** The bridge sets Unity's "Script Changes While Playing" to "Recompile After Finished Playing", so a script changed by an agent never recompiles under a running game.
+- **A wait never holds the queue.** While one agent waits for a moment in the game, other commands, above all `stop`, keep running.
+
+## It improves itself
+
+`unity-bridge feedback "what was slow or missing"` takes one line from any agent. `unity-bridge report` puts the logs and that feedback on one page: editor hours, compiles, median Play entry, how much of the work used the cheap commands, which habits the tips caught, the slowest commands. Read it, fix the top item, measure again.
+
 ## Status
 
 Version 2.0. Made by one studio for its own mobile game and used there daily by many agents on two editors. The command line was rewritten from Python to Rust, and `run`, the kit commands, health and restart are new in 2.0. Expect rough edges outside our setup, and tell us about them in the issues.

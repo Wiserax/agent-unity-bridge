@@ -34,6 +34,7 @@ struct Paths {
     project: String,
     unity_app: String,
     hold_if_running: Vec<String>,
+    remind_in: Vec<String>,
     inbox: PathBuf,
     outbox: PathBuf,
     current: PathBuf,
@@ -61,8 +62,12 @@ impl Paths {
             .or_else(|| config.get("holdIfRunning").and_then(Value::as_array)
                 .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()))
             .unwrap_or_default();
+        let remind_in = config.get("remindIn").and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+            .unwrap_or_default();
         let bridge = Path::new(&project).join("AgentBridge");
         Paths {
+            remind_in,
             hold_if_running,
             inbox: bridge.join("inbox"),
             outbox: bridge.join("outbox"),
@@ -561,7 +566,7 @@ struct Args {
 const KIT: &[&str] = &["state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait"];
 
 const COMMANDS: &[&str] = &["open", "status", "refresh", "run-tests", "execute", "play", "stop", "screenshot", "game-view-size", "open-scene", "result",
-    "run", "state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait", "restart", "feedback", "report"];
+    "run", "state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait", "restart", "feedback", "report", "hook"];
 
 /// (flag, takes a value) allowed for each command; --timeout, --json, --verbose are common to all.
 fn options_for(command: &str) -> Vec<(&'static str, bool)> {
@@ -616,6 +621,7 @@ fn print_help() {
     println!("\nmake the bridge better:");
     println!("  feedback \"text\"                    one line on what was slow, missing, wrong or confusing in the bridge");
     println!("  report [--days N]                  where the editor time went, cheap-command share, habits caught, feedback");
+    println!("  hook remind | hook guard           for agent harness hooks: print the rules at session start; block direct Unity commands");
     println!("\ncommon: --timeout S, --json, --verbose / -v, --force (run even while a human is in Play mode or a scene is unsaved)");
     println!("project: UNITY_BRIDGE_PROJECT, else ~/.config/unity-bridge/config.json, else the Unity project around the current folder");
 }
@@ -728,6 +734,7 @@ fn parse_args() -> Args {
         "run" => (0, 2, "file"),
         "dump" => (0, 1, "object"),
         "feedback" => (1, 200, "text"),
+        "hook" => (1, 1, "remind|guard"),
         "tap" | "active" | "timescale" | "wait" => (1, 1, "target"),
         _ => (0, 0, ""),
     };
@@ -889,6 +896,9 @@ fn main() {
     }
     let args = parse_args();
     let p = Paths::new();
+    if args.command == "hook" {
+        std::process::exit(v2::hook(&p, &args.positional[0]));
+    }
     if p.project.is_empty() {
         eprintln!("no Unity project: run inside one, set UNITY_BRIDGE_PROJECT, or put {{\"project\": \"/path\"}} in ~/.config/unity-bridge/config.json");
         std::process::exit(EXIT_NOT_RUNNING);

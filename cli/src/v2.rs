@@ -607,3 +607,61 @@ pub fn report(p: &Paths, args: &Args) -> i32 {
     }
     0
 }
+
+// =====================================================================================================================
+// Hooks for agent harnesses (Claude Code): `unity-bridge hook remind` and `unity-bridge hook guard`
+// =====================================================================================================================
+
+pub const REMINDER: &str = "Unity work here goes through `unity-bridge` (Agent-Unity Bridge; `unity-bridge --help` lists every command).\n\
+- Never start a second Unity, never batch mode, never kill the editor: `unity-bridge open`, `restart`, `status`.\n\
+- To look inside the running game do NOT add a driver script to the project. Use `unity-bridge state`, `dump`, `tap`, `wait \"active:NAME\"`, \
+or `unity-bridge run FILE.cs [arg]`: C# compiled outside the editor in 0.5 s, run inside the game, also in Play mode, no compile, no domain reload. \
+One `run` with `yield return Kit.Until(() => condition, seconds, \"what\");` does a whole check in one call.\n\
+- A screenshot is proof, taken once when the state is known; never a way to find out where the game is.\n\
+- Do not change scripts in a project whose editor is in Play mode (`unity-bridge status` first).\n\
+- When the bridge was slow, wrong or missing something: `unity-bridge feedback \"what happened\"`.";
+
+fn relevant(p: &Paths, cwd: &str) -> bool {
+    let markers: Vec<String> = std::env::var("UNITY_BRIDGE_REMIND_IN").ok()
+        .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
+        .unwrap_or_default();
+    let in_project = !p.project.is_empty() && cwd.starts_with(&p.project);
+    in_project || markers.iter().any(|m| cwd.contains(m.as_str())) || p.remind_in.iter().any(|m| cwd.contains(m.as_str()))
+        || Path::new(cwd).join("ProjectSettings/ProjectVersion.txt").exists()
+}
+
+/// Reads the hook's JSON from stdin. `remind` prints the rules at session start and after a compaction;
+/// `guard` refuses a shell command that would start, script or kill Unity behind the bridge's back (exit 2).
+pub fn hook(p: &Paths, mode: &str) -> i32 {
+    let mut text = String::new();
+    let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut text);
+    let input: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    let cwd = input.get("cwd").and_then(Value::as_str).map(str::to_string)
+        .or_else(|| std::env::current_dir().ok().map(|d| d.to_string_lossy().into_owned()))
+        .unwrap_or_default();
+    match mode {
+        "remind" => {
+            if relevant(p, &cwd) {
+                println!("{REMINDER}");
+            }
+            0
+        }
+        "guard" => {
+            let command = input.get("tool_input").and_then(|t| t.get("command")).and_then(Value::as_str).unwrap_or("");
+            let low = command.to_lowercase();
+            let unity_binary = low.contains("unity.app/contents/macos/unity") || low.contains("unity.exe") || low.contains("/editor/unity ");
+            let batch = unity_binary && ["-batchmode", "-executemethod", "-runtests", "-quit", "-projectpath"].iter().any(|f| low.contains(f));
+            let opens = low.contains("open ") && low.contains("unity") && low.contains("-projectpath");
+            let kills = ["pkill", "killall"].iter().any(|k| low.contains(k)) && low.contains("unity") && !low.contains("unity-bridge");
+            if batch || opens || kills {
+                eprintln!("Blocked by Agent-Unity Bridge: this command would start, script or kill Unity directly.\n{REMINDER}");
+                return 2;
+            }
+            0
+        }
+        _ => {
+            eprintln!("usage: unity-bridge hook remind|guard   (reads the hook JSON from stdin)");
+            2
+        }
+    }
+}

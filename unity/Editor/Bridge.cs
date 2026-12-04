@@ -92,6 +92,14 @@ namespace AgentBridge
                 SessionState.SetString(SessionKey, SessionId);
             }
 
+            // A script that changes while someone plays must never recompile under the running game (that breaks the
+            // Play session): compile when Play mode ends. Editor preference "Script Changes While Playing".
+            if (EditorPrefs.GetInt("ScriptCompilationDuringPlay", 0) != 1)
+            {
+                EditorPrefs.SetInt("ScriptCompilationDuringPlay", 1);
+                Log("editor preference set: script changes during Play mode compile after Play ends");
+            }
+
             SessionState.SetInt(ReloadsKey, SessionState.GetInt(ReloadsKey, 0) + 1);
             RecordReload();
             ClearStaleCompileErrors();
@@ -461,6 +469,14 @@ namespace AgentBridge
                     continue;
                 }
 
+                if (request.command == "kit" && request.op == "wait")
+                {
+                    // A wait only watches: it never holds the queue, so other commands (above all stop) keep running
+                    // while it waits. Its file stays in the inbox until it ends, which also carries it over a reload.
+                    TickWaiter(file, request);
+                    continue;
+                }
+
                 if (Current != null || blockedHead)
                 {
                     continue;
@@ -498,9 +514,60 @@ namespace AgentBridge
             }
         }
 
+        private static readonly Dictionary<string, double> WaiterNextCheck = new Dictionary<string, double>();
+
+        private static void TickWaiter(string file, BridgeRequest request)
+        {
+            double now = EditorApplication.timeSinceStartup;
+            if (WaiterNextCheck.TryGetValue(request.id, out double next) && now < next)
+            {
+                return;
+            }
+
+            WaiterNextCheck[request.id] = now + 0.1;
+            double waited = SecondsSince(request.createdUtc);
+            double limit = request.timeoutSeconds > 5 ? request.timeoutSeconds - 3 : 30;
+            string status = null;
+            string message = null;
+            try
+            {
+                if (Kit.Condition(request.arg)())
+                {
+                    status = "ok";
+                    message = "kit wait done";
+                }
+                else if (waited > limit)
+                {
+                    status = "failed";
+                    message = $"waited {limit:0} s for {request.arg} and it did not happen";
+                }
+            }
+            catch (Exception e)
+            {
+                status = "failed";
+                message = e.Message;
+            }
+
+            if (status == null)
+            {
+                return;
+            }
+
+            WaiterNextCheck.Remove(request.id);
+            TryDelete(file);
+            RunningState state = NewState(request);
+            state.startedUtc = state.receivedUtc;
+            state.returnValue = status == "ok" ? $"{request.arg} after {waited:0.0} s" : null;
+            Log($"[{request.id}] wait {request.arg} client={request.client}");
+            WriteResult(state, status, message);
+        }
+
         private static string WaitReason(BridgeRequest request)
         {
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            // In Play mode a changed script waits for Play to end (see the preference set at start), and Unity reports
+            // "compiling" for all that time. Commands must keep working then, above all stop.
+            bool compiling = EditorApplication.isCompiling && !EditorApplication.isPlaying;
+            if (compiling || EditorApplication.isUpdating)
             {
                 return "editor-busy";
             }
@@ -614,7 +681,7 @@ namespace AgentBridge
                 isPaused = EditorApplication.isPaused,
                 focused = InternalEditorUtility.isApplicationActive,
                 compileFailed = EditorUtility.scriptCompilationFailed,
-                queueLength = SafeCount(Inbox),
+                queueLength = Math.Max(0, SafeCount(Inbox) - WaiterNextCheck.Count),
                 runningId = Current?.request.id,
                 runningCommand = Current?.request.command,
                 bridgeStartedPlay = BridgePlay && EditorApplication.isPlaying,
