@@ -589,6 +589,8 @@ fn options_for(command: &str) -> Vec<(&'static str, bool)> {
 }
 
 fn usage_error(message: &str) -> ! {
+    let typed: Vec<String> = std::env::args().skip(1).collect();
+    v2::log_miss(&Paths::new(), "usage", &format!("{} => {message}", typed.join(" ")));
     eprintln!("usage: unity-bridge [-h] {{{}}} ...", COMMANDS.join(","));
     eprintln!("unity-bridge: error: {message}");
     std::process::exit(2);
@@ -952,6 +954,11 @@ fn run(p: &Paths, args: &Args) -> i32 {
         Some(result) => {
             show(&result, args);
             if !args.json {
+                let status = str_of(&result, "status");
+                if status != "ok" && status != "blocked" && !matches!(args.command.as_str(), "refresh" | "run-tests") {
+                    v2::log_miss(p, "failed", &format!("{} {} => {}", args.command, args.positional.join(" "), str_of(&result, "message")));
+                    println!("  if the bridge itself was the problem here, say so in one line: unity-bridge feedback \"...\"");
+                }
                 for tip in v2::teach(p, args, &result) {
                     v2::log_tip(p, &args.command, &tip);
                     println!("  tip: {tip}");

@@ -100,6 +100,8 @@ The client prints a `tip:` line when it sees an expensive habit, on the very cal
 | `feedback "text"` | One line from an agent about what was slow, missing, wrong or confusing. Saved in `AgentBridge/feedback.log` and `~/.config/unity-bridge/feedback.log`. |
 | `report [--days N]` | Per day: commands, editor hours, queued hours, compiles and their average time, median Play entry, the share of work done with `run` and kit commands instead of `execute`, screenshots. Then the habits the tips caught, the slowest commands and the feedback lines. This is the page to read before improving the bridge. |
 
+**Feedback nobody has to give.** Most agents will not write feedback, so the client records what they do instead, in `AgentBridge/misses.log`: every command or flag typed that does not exist (a wish, or a confusing name), every snippet that did not compile with its first error (a missing or confusing API), and every command the editor could not do (a tap that found nothing, a wait that timed out). `report` counts equal cases together and lists the most frequent first.
+
 ## Where things are
 
 - `<project>/AgentBridge/inbox`, `outbox`: the command and result files.

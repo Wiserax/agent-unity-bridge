@@ -208,6 +208,8 @@ pub fn run_fields(p: &Paths, args: &Args) -> Result<Map<String, Value>, i32> {
     match compile(p, &code) {
         Err(errors) => {
             println!("run: failed before the editor: the snippet does not compile");
+            let first = errors.lines().find(|l| l.contains("error")).unwrap_or("").rsplit_once("/snippets/").map(|(_, r)| r.to_string()).unwrap_or_default();
+            log_miss(p, "snippet", &format!("{} => {first}", code.trim()));
             for line in errors.lines().filter(|l| l.contains("error") || l.contains("warning CS")).take(40) {
                 let line = line.trim();
                 println!("  {}", line.rsplit_once("/snippets/").map(|(_, rest)| rest).unwrap_or(line));
@@ -599,6 +601,8 @@ pub fn report(p: &Paths, args: &Args) -> i32 {
         println!("  none over 60 s");
     }
 
+    report_misses(p, &first_day);
+
     let feedback = fs::read_to_string(root.join("feedback.log")).unwrap_or_default();
     let notes: Vec<&str> = feedback.lines().filter(|l| l.len() > 10 && &l[..10] >= first_day.as_str()).collect();
     println!("\nfeedback from agents ({}):", notes.len());
@@ -662,6 +666,66 @@ pub fn hook(p: &Paths, mode: &str) -> i32 {
         _ => {
             eprintln!("usage: unity-bridge hook remind|guard   (reads the hook JSON from stdin)");
             2
+        }
+    }
+}
+
+// =====================================================================================================================
+// Silent feedback: what agents tried and what went wrong, recorded without asking them
+// =====================================================================================================================
+
+/// One line in AgentBridge/misses.log: kind, then what happened. Kinds: usage (a command or flag that does not
+/// exist), snippet (code that did not compile), failed (a command the editor could not do).
+pub fn log_miss(p: &Paths, kind: &str, what: &str) {
+    if p.project.is_empty() {
+        return;
+    }
+    let flat: String = what.replace(['\n', '\r'], " ").chars().take(300).collect();
+    append(&Path::new(&p.project).join("AgentBridge/misses.log"), &format!("{} {kind} | {flat}", day_of(now_secs())));
+}
+
+/// The part of a miss that repeats, so that equal problems count together.
+fn miss_key(kind: &str, text: &str) -> String {
+    match kind {
+        "snippet" => text.split("error ").nth(1).unwrap_or(text).chars().take(110).collect(),
+        "usage" => text.chars().take(110).collect(),
+        _ => {
+            // Drop the numbers and quoted names that differ between two cases of the same failure.
+            let mut key = String::new();
+            let mut in_quote = false;
+            for c in text.chars() {
+                if c == '\'' {
+                    in_quote = !in_quote;
+                    key.push(c);
+                } else if !in_quote && !c.is_ascii_digit() {
+                    key.push(c);
+                }
+            }
+            key.chars().take(90).collect()
+        }
+    }
+}
+
+pub fn report_misses(p: &Paths, first_day: &str) {
+    let text = fs::read_to_string(Path::new(&p.project).join("AgentBridge/misses.log")).unwrap_or_default();
+    let titles = [("usage", "what agents typed that does not exist (wishes and confusing names)"),
+        ("snippet", "snippets that did not compile (missing or confusing API)"),
+        ("failed", "commands the editor could not do")];
+    for (kind, title) in titles {
+        let mut counts: std::collections::HashMap<String, (u32, String)> = std::collections::HashMap::new();
+        for line in text.lines().filter(|l| l.len() > 12 && &l[..10] >= first_day) {
+            let Some((head, what)) = line.split_once(" | ") else { continue };
+            if head.split(' ').nth(1) != Some(kind) {
+                continue;
+            }
+            let entry = counts.entry(miss_key(kind, what)).or_insert((0, what.to_string()));
+            entry.0 += 1;
+        }
+        let mut rows: Vec<(u32, String)> = counts.into_values().collect();
+        rows.sort_by(|a, b| b.0.cmp(&a.0));
+        println!("\n{title}: {}", if rows.is_empty() { "none".to_string() } else { format!("{} kinds", rows.len()) });
+        for (count, example) in rows.iter().take(8) {
+            println!("  x{count:<3} {}", crate::clip(example, 150));
         }
     }
 }
