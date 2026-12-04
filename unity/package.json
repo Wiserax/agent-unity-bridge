@@ -1,0 +1,13 @@
+{
+  "name": "dev.wiserax.agent-unity-bridge",
+  "version": "2.0.0",
+  "displayName": "Agent-Unity Bridge",
+  "description": "Lets AI agents drive this open Unity editor from the command line: compile, test, play, run C# snippets with no project compile, read state, tap, wait, capture.",
+  "unity": "6000.0",
+  "author": { "name": "Wiserax", "url": "https://wiserax.dev" },
+  "license": "MIT",
+  "dependencies": {
+    "com.unity.ugui": "2.0.0",
+    "com.unity.test-framework": "1.4.0"
+  }
+}
