@@ -359,3 +359,251 @@ pub fn restart_if_slow(p: &Paths, args: &Args, open: &dyn Fn(&Paths, &Args) -> i
         println!("the restart did not finish (exit {code}); sending the command anyway");
     }
 }
+
+// =====================================================================================================================
+// Teaching: the tool corrects the habit on the call where it shows, so an agent that has read nothing still learns
+// =====================================================================================================================
+
+fn now_secs() -> u64 {
+    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+/// Scripts added to the project and not known to git, changed in the last half hour: (path, class names in it).
+fn new_scripts(p: &Paths) -> Vec<(String, Vec<String>)> {
+    let out = Command::new("git")
+        .args(["-C", &p.project, "ls-files", "--others", "--exclude-standard", "--", "Assets"])
+        .output();
+    let Ok(out) = out else { return Vec::new() };
+    let mut list = Vec::new();
+    for line in String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.ends_with(".cs")) {
+        let full = Path::new(&p.project).join(line);
+        let recent = fs::metadata(&full).and_then(|m| m.modified()).ok()
+            .and_then(|t| SystemTime::now().duration_since(t).ok())
+            .map(|age| age < Duration::from_secs(1800))
+            .unwrap_or(false);
+        if !recent {
+            continue;
+        }
+        let text = fs::read_to_string(&full).unwrap_or_default();
+        let classes = text.split("class ").skip(1)
+            .filter_map(|rest| rest.split(|c: char| !c.is_alphanumeric() && c != '_').next())
+            .filter(|name| !name.is_empty())
+            .map(str::to_string)
+            .collect();
+        list.push((line.to_string(), classes));
+    }
+    list
+}
+
+/// How many times this key was sent in the last `window` seconds, this call included.
+fn repeats(p: &Paths, key: &str, window: u64) -> usize {
+    let file = Path::new(&p.project).join("AgentBridge/state/recent-calls.txt");
+    let now = now_secs();
+    let mut lines: Vec<String> = fs::read_to_string(&file).unwrap_or_default().lines()
+        .filter(|l| l.split_once(' ').and_then(|(t, _)| t.parse::<u64>().ok()).map(|t| now.saturating_sub(t) <= 300).unwrap_or(false))
+        .map(str::to_string)
+        .collect();
+    lines.push(format!("{now} {key}"));
+    let start = lines.len().saturating_sub(60);
+    let _ = fs::write(&file, lines[start..].join("\n") + "\n");
+    lines.iter().filter(|l| l.split_once(' ').map(|(t, k)| k == key && now.saturating_sub(t.parse::<u64>().unwrap_or(0)) <= window).unwrap_or(false)).count()
+}
+
+/// Tips printed after a result. Each one names the cheaper command for what the agent just did.
+pub fn teach(p: &Paths, args: &Args, result: &Value) -> Vec<String> {
+    let mut tips = Vec::new();
+    let command = args.command.as_str();
+    let scripts_file = Path::new(&p.project).join("AgentBridge/state/new-scripts.txt");
+    const RUN_HINT: &str = "A probe or driver needs no script in the project: `unity-bridge run FILE.cs [arg]` compiles it outside the editor in 0.5 s \
+and runs it inside the game, also in Play mode, with no compile and no domain reload (`unity-bridge --help`).";
+
+    if command == "refresh" && result.get("compiled").and_then(Value::as_bool) == Some(true) {
+        let scripts = new_scripts(p);
+        let listing: String = scripts.iter().map(|(path, classes)| format!("{path}\t{}\n", classes.join(","))).collect();
+        let _ = fs::write(&scripts_file, listing);
+        if !scripts.is_empty() {
+            let names: Vec<&str> = scripts.iter().take(3).map(|(path, _)| path.rsplit('/').next().unwrap_or(path)).collect();
+            let seconds = result.get("seconds").and_then(Value::as_f64).unwrap_or(0.0);
+            tips.push(format!("this {seconds:.0} s compile included {} new script(s) not in git ({}). {RUN_HINT}", scripts.len(), names.join(", ")));
+        }
+    }
+
+    if command == "execute" {
+        let method = args.positional.first().cloned().unwrap_or_default();
+        let class = method.rsplit('.').nth(1).unwrap_or("").to_string();
+        let known = fs::read_to_string(&scripts_file).unwrap_or_default();
+        let temporary = !class.is_empty() && known.lines().any(|l| l.split_once('\t').map(|(_, c)| c.split(',').any(|x| x == class)).unwrap_or(false));
+        if temporary && repeats(p, &format!("tip-execute:{class}"), 600) == 1 {
+            tips.push(format!("{class} is a new script that is not in git. {RUN_HINT}"));
+        }
+        if repeats(p, &format!("execute:{method}"), 60) == 5 {
+            tips.push("the same execute 5 times in a minute looks like polling. Wait inside the editor in ONE call: `unity-bridge wait \"active:NAME\" --timeout S`, \
+or a `unity-bridge run` snippet with `yield return Kit.Until(() => condition, S, \"what\");`.".to_string());
+        }
+    }
+
+    if command == "screenshot" && repeats(p, "screenshot", 90) == 3 {
+        tips.push("3 screenshots in 90 s. To find out where the game is use `unity-bridge state` (text, 0.2 s) or `unity-bridge dump NAME`; \
+to wait for a moment use `unity-bridge wait ...`. A screenshot is proof, taken once when the state is already known.".to_string());
+    }
+
+    if matches!(command, "state" | "active" | "dump" | "texts" | "clickables") && repeats(p, &format!("kit:{command}:{}", args.positional.first().cloned().unwrap_or_default()), 60) == 5 {
+        tips.push("the same check 5 times in a minute looks like polling. `unity-bridge wait \"active:NAME\" --timeout S` blocks inside the editor and returns once \
+(conditions: active:, inactive:, text:, notext:, scene:, playing, stopped).".to_string());
+    }
+
+    if command == "run" {
+        let key = format!("run:{}:{}", args.positional.first().cloned().unwrap_or_default(), fnv(args.code.as_deref().unwrap_or("")));
+        if repeats(p, &key, 60) == 5 {
+            tips.push("the same snippet 5 times in a minute looks like polling. Put the wait inside it: `yield return Kit.Until(() => condition, S, \"what\");` \
+and the whole check is one call.".to_string());
+        }
+    }
+    tips
+}
+
+// =====================================================================================================================
+// The feedback loop: agents say what slowed them, the logs say where the time went, report puts both on one page
+// =====================================================================================================================
+
+fn append(path: &Path, line: &str) {
+    use std::io::Write;
+    if let Some(dir) = path.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{line}");
+    }
+}
+
+fn day_of(secs: u64) -> String {
+    let (y, m, d) = crate::civil((secs / 86_400) as i64);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+pub fn log_tip(p: &Paths, command: &str, tip: &str) {
+    let kind = if tip.contains("new script") { "driver-script" } else if tip.contains("screenshots") { "screenshot-polling" } else { "polling" };
+    append(&Path::new(&p.project).join("AgentBridge/tips.log"), &format!("{} {kind} {command}", day_of(now_secs())));
+}
+
+/// `unity-bridge feedback "text"`: one line from an agent about what the bridge made slow, wrong or impossible.
+pub fn feedback(p: &Paths, args: &Args) -> i32 {
+    let text = args.positional.join(" ").replace('\n', " ");
+    if text.trim().is_empty() {
+        eprintln!("feedback needs a sentence: what was slow, missing, wrong or confusing in the bridge");
+        return 2;
+    }
+    let line = format!("{} pid {} | {}", day_of(now_secs()), std::process::id(), text.trim());
+    append(&Path::new(&p.project).join("AgentBridge/feedback.log"), &line);
+    if let Ok(home) = std::env::var("HOME") {
+        append(&Path::new(&home).join(".config/unity-bridge/feedback.log"), &format!("{} | {line}", p.project));
+    }
+    println!("feedback: saved, thank you. It is read in the next bridge review (unity-bridge report).");
+    0
+}
+
+#[derive(Default)]
+struct Day {
+    commands: u32,
+    editor_seconds: f64,
+    queued_seconds: f64,
+    compiles: u32,
+    compile_seconds: f64,
+    plays: Vec<f64>,
+    execute: u32,
+    direct: u32,
+    screenshots: u32,
+    failed: u32,
+}
+
+/// `unity-bridge report [--days N]`: where the editor time went, how much of the work used the cheap commands,
+/// which habits the tips caught, and what agents wrote. The page to read before improving the bridge.
+pub fn report(p: &Paths, args: &Args) -> i32 {
+    let days = args.depth.unwrap_or(7).max(1) as u64;
+    let first_day = day_of(now_secs().saturating_sub((days - 1) * 86_400));
+    let root = Path::new(&p.project).join("AgentBridge");
+    let text = fs::read(root.join("bridge.log")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let mut by_day: std::collections::BTreeMap<String, Day> = std::collections::BTreeMap::new();
+    let mut slow: Vec<(f64, String)> = Vec::new();
+    for line in text.lines() {
+        let line = line.trim_start_matches('\u{feff}');
+        let dated = line.len() >= 24 && line.is_char_boundary(10) && line.as_bytes()[0].is_ascii_digit() && line.as_bytes()[4] == b'-' && line.as_bytes()[7] == b'-';
+        if !dated || &line[..10] < first_day.as_str() {
+            continue;
+        }
+        let Some((head, message)) = line.split_once(" -> ") else { continue };
+        let Some(command) = head.rsplit(' ').next() else { continue };
+        let number_after = |marker: &str| message.split_once(marker).and_then(|(_, rest)| rest.split(' ').next()).and_then(|n| n.parse::<f64>().ok());
+        let seconds = number_after(" in ").unwrap_or(0.0);
+        let queued = number_after("(queued ").unwrap_or(0.0);
+        let day = by_day.entry(line[..10].to_string()).or_default();
+        day.commands += 1;
+        day.editor_seconds += seconds;
+        day.queued_seconds += queued;
+        if !message.starts_with("ok") {
+            day.failed += 1;
+        }
+        match command {
+            "refresh" if message.contains("scripts compiled") => {
+                day.compiles += 1;
+                day.compile_seconds += seconds;
+            }
+            "play" if message.contains("in Play mode") && !message.contains("already") => day.plays.push(seconds),
+            "execute" => day.execute += 1,
+            "run" | "kit" => day.direct += 1,
+            "screenshot" => day.screenshots += 1,
+            _ => {}
+        }
+        if seconds >= 60.0 {
+            slow.push((seconds, format!("{} {command}: {}", &line[..16], crate::clip(message, 90))));
+        }
+    }
+
+    println!("bridge report, last {days} day(s), {}", p.project);
+    println!("{:10} {:>6} {:>9} {:>9} {:>9} {:>10} {:>9} {:>8} {:>7}", "day", "cmds", "editor h", "queued h", "compiles", "compile s", "play s", "direct %", "shots");
+    let mut total = Day::default();
+    for (name, d) in &by_day {
+        let mut plays = d.plays.clone();
+        plays.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let play = plays.get(plays.len() / 2).copied().unwrap_or(0.0);
+        let direct = if d.execute + d.direct > 0 { 100.0 * d.direct as f64 / (d.execute + d.direct) as f64 } else { 0.0 };
+        let compile = if d.compiles > 0 { d.compile_seconds / d.compiles as f64 } else { 0.0 };
+        println!("{name:10} {:6} {:9.2} {:9.2} {:9} {compile:10.1} {play:9.1} {direct:8.0} {:7}", d.commands, d.editor_seconds / 3600.0, d.queued_seconds / 3600.0, d.compiles, d.screenshots);
+        total.commands += d.commands;
+        total.editor_seconds += d.editor_seconds;
+        total.queued_seconds += d.queued_seconds;
+        total.compiles += d.compiles;
+        total.compile_seconds += d.compile_seconds;
+        total.execute += d.execute;
+        total.direct += d.direct;
+        total.screenshots += d.screenshots;
+        total.failed += d.failed;
+    }
+    println!("columns: compile s = average refresh with a compile; play s = median Play entry; direct % = share of run and kit commands among run + kit + execute (higher is better)");
+    println!("\ntotals: {} commands, {:.1} h editor time, {:.1} h queued, {} compiles ({:.1} h), {} not ok",
+        total.commands, total.editor_seconds / 3600.0, total.queued_seconds / 3600.0, total.compiles, total.compile_seconds / 3600.0, total.failed);
+
+    let tips = fs::read_to_string(root.join("tips.log")).unwrap_or_default();
+    let mut kinds: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+    for line in tips.lines().filter(|l| l.len() > 10 && &l[..10] >= first_day.as_str()) {
+        *kinds.entry(line.split(' ').nth(1).unwrap_or("?").to_string()).or_default() += 1;
+    }
+    println!("\nhabits the tips caught: {}", if kinds.is_empty() { "none".to_string() } else { kinds.iter().map(|(k, n)| format!("{k} x{n}")).collect::<Vec<_>>().join(", ") });
+
+    slow.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    println!("\nslowest commands:");
+    for (seconds, what) in slow.iter().take(8) {
+        println!("  {seconds:7.0} s  {what}");
+    }
+    if slow.is_empty() {
+        println!("  none over 60 s");
+    }
+
+    let feedback = fs::read_to_string(root.join("feedback.log")).unwrap_or_default();
+    let notes: Vec<&str> = feedback.lines().filter(|l| l.len() > 10 && &l[..10] >= first_day.as_str()).collect();
+    println!("\nfeedback from agents ({}):", notes.len());
+    for note in notes.iter().rev().take(30) {
+        println!("  {note}");
+    }
+    0
+}

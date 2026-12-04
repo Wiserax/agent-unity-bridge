@@ -505,7 +505,10 @@ fn print_result(result: &Value, verbose: bool) {
                 println!("      {line}");
             }
         }
-        let logs = list_of(result, "logs");
+        // A kit command that worked needs no game log: the answer is the value. Logs come with a failure or -v.
+        let all = list_of(result, "logs");
+        let quiet = command == "kit" && str_of(result, "status") == "ok" && !verbose;
+        let logs = if quiet { &all[..0] } else { all };
         if !logs.is_empty() {
             let note = if verbose || logs.len() <= 25 { "" } else { " (last 25; --verbose for all)" };
             println!("  log lines: {}{note}", logs.len());
@@ -558,7 +561,7 @@ struct Args {
 const KIT: &[&str] = &["state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait"];
 
 const COMMANDS: &[&str] = &["open", "status", "refresh", "run-tests", "execute", "play", "stop", "screenshot", "game-view-size", "open-scene", "result",
-    "run", "state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait", "restart"];
+    "run", "state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait", "restart", "feedback", "report"];
 
 /// (flag, takes a value) allowed for each command; --timeout, --json, --verbose are common to all.
 fn options_for(command: &str) -> Vec<(&'static str, bool)> {
@@ -574,6 +577,7 @@ fn options_for(command: &str) -> Vec<(&'static str, bool)> {
         "run" => list.push(("--code", true)),
         "dump" => list.push(("--depth", true)),
         "restart" => list.push(("--if-slow", false)),
+        "report" => list.push(("--days", true)),
         _ => {}
     }
     list
@@ -609,6 +613,9 @@ fn print_help() {
     println!("  timescale X                        Time.timeScale");
     println!("  restart [--if-slow] [--force]      close the editor and start a fresh one (cures slow domain reloads)");
     println!("  play --fast                        enter Play mode without a domain reload (not for final verification)");
+    println!("\nmake the bridge better:");
+    println!("  feedback \"text\"                    one line on what was slow, missing, wrong or confusing in the bridge");
+    println!("  report [--days N]                  where the editor time went, cheap-command share, habits caught, feedback");
     println!("\ncommon: --timeout S, --json, --verbose / -v, --force (run even while a human is in Play mode or a scene is unsaved)");
     println!("project: UNITY_BRIDGE_PROJECT, else ~/.config/unity-bridge/config.json, else the Unity project around the current folder");
 }
@@ -699,7 +706,7 @@ fn parse_args() -> Args {
             "--scene" => args.scene = Some(value),
             "--env" => args.env.push(value),
             "--code" => args.code = Some(value),
-            "--depth" => args.depth = Some(number(&value) as i64),
+            "--depth" | "--days" => args.depth = Some(number(&value) as i64),
             "--if-slow" => args.if_slow = true,
             "--no-restart" => args.no_restart = true,
             "--fast" => args.fast = true,
@@ -720,6 +727,7 @@ fn parse_args() -> Args {
         "result" => (1, 1, "id"),
         "run" => (0, 2, "file"),
         "dump" => (0, 1, "object"),
+        "feedback" => (1, 200, "text"),
         "tap" | "active" | "timescale" | "wait" => (1, 1, "target"),
         _ => (0, 0, ""),
     };
@@ -889,6 +897,8 @@ fn main() {
         "open" => cmd_open(&p, &args),
         "result" => cmd_result(&p, &args),
         "restart" => v2::restart(&p, &args, &cmd_open),
+        "feedback" => v2::feedback(&p, &args),
+        "report" => v2::report(&p, &args),
         _ => run(&p, &args),
     };
     std::process::exit(code);
@@ -931,6 +941,12 @@ fn run(p: &Paths, args: &Args) -> i32 {
         None => EXIT_TIMEOUT,
         Some(result) => {
             show(&result, args);
+            if !args.json {
+                for tip in v2::teach(p, args, &result) {
+                    v2::log_tip(p, &args.command, &tip);
+                    println!("  tip: {tip}");
+                }
+            }
             exit_code(str_of(&result, "status"))
         }
     }
