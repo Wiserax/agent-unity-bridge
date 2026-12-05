@@ -200,7 +200,7 @@ namespace AgentBridge
             switch (op)
             {
                 case "state":
-                    return Kit.State();
+                    return Kit.State(arg == "all");
                 case "dump":
                     return Kit.Dump(arg, s.request.depth > 0 ? s.request.depth : 6);
                 case "texts":

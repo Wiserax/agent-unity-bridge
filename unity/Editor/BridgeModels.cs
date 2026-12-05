@@ -94,6 +94,11 @@ namespace AgentBridge
         public string runningCommand;
         public bool bridgeStartedPlay;
         public bool humanPlaying;
+        public string playOwner;
+        public string playStartedUtc;
+        public string lastClient;
+        public string lastCommand;
+        public string lastCommandUtc;
         public bool muted;
         public bool runInBackground;
         public string activeScene;

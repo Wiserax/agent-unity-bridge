@@ -11,7 +11,7 @@ Exit codes: 0 ok, 1 failed (compile errors, failed tests, an exception, a wait t
 
 | Command | What it does | Typical time |
 |---|---|---|
-| `status` | Bridge label, compiling, playing (human or bridge), mute, queue, scenes, Game view size, health, current compile errors. Answers at once, even while another command runs. | 0.2 s |
+| `status` | Bridge label, compiling, playing (by a human, or which agent started it and when, marked `= YOU` when it is yours), mute, queue, the last command and who sent it, scenes, Game view size, health, current compile errors. Answers at once, even while another command runs. | 0.2 s |
 | `open` | Starts the editor visibly if it is not running and waits for the bridge. Never batch mode. | 1 s if open |
 | `restart [--if-slow] [--force]` | Closes the editor and starts a fresh one. Refused while a command runs, the queue is not empty, Play mode is on or a scene is unsaved, unless `--force`. | about 35 s |
 | `refresh` | Imports changed files, waits for the compiler, lists every error as `file(line,col): message`. | 2.5 s with nothing changed |
@@ -33,7 +33,7 @@ These work in Edit mode and in Play mode and cause no compile and no domain relo
 
 | Command | What it does |
 |---|---|
-| `state` | Play state, time scale, scenes, the canvases on screen (top first) and everything that can be clicked, with the text on it and whether it is enabled. |
+| `state [--all]` | Play state, time scale, scenes, the canvases on screen (top first) and the first 20 things that can be clicked, with the text on it and whether it is enabled. `--all` lists every one. |
 | `dump [OBJECT] [--depth N]` | The active hierarchy below an object (or all roots): name, components, text. |
 | `texts` | Every visible text with its path. |
 | `clickables` | Every object that handles clicks, with its text and whether it is interactable. |
@@ -117,6 +117,7 @@ Add `AgentBridge/` to your `.gitignore`.
 |---|---|
 | `UNITY_BRIDGE_PROJECT` | The project folder. Otherwise `project` in `~/.config/unity-bridge/config.json`, otherwise the Unity project around the current folder. |
 | `UNITY_BRIDGE_APP` | The `Unity.app` to start and whose compiler to use. Default: the version in `ProjectSettings/ProjectVersion.txt` under `/Applications/Unity/Hub/Editor/`. |
+| `UNITY_BRIDGE_CLIENT` | The name this agent shows in `status` (who holds Play, who sent the last command). Default: the Orca terminal or the current folder, plus the parent process id. |
 | `UNITY_BRIDGE_AUTO_RESTART=0` | Never restart a slow editor automatically. |
 | `UNITY_BRIDGE_HOLD_IF_RUNNING=name,name` | Do not start or restart the editor while one of these processes runs (also `holdIfRunning` in the config file). |
 

@@ -447,7 +447,7 @@ namespace AgentBridge
                 BeginFastEnter(s);
             }
 
-            Bridge.BeginBridgePlay(s.request.hideDebugConsole);
+            Bridge.BeginBridgePlay(s.request.hideDebugConsole, s.request.client);
             SetPhase(s, "entering", "entering Play mode");
             EditorApplication.EnterPlaymode();
         }

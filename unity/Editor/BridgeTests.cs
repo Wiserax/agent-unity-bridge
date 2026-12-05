@@ -71,7 +71,7 @@ namespace AgentBridge
             s.tests = new TestSummary { mode = mode.ToString() };
             if (mode == TestMode.PlayMode)
             {
-                Bridge.BeginBridgePlay(r.hideDebugConsole);
+                Bridge.BeginBridgePlay(r.hideDebugConsole, r.client);
             }
 
             var filter = new Filter

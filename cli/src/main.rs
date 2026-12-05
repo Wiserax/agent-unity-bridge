@@ -23,7 +23,6 @@ static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
 extern "C" {
     fn signal(sig: i32, handler: usize) -> usize;
-    fn getppid() -> i32;
 }
 
 extern "C" fn on_sigint(_sig: i32) {
@@ -306,7 +305,7 @@ fn send_full(p: &Paths, command: &str, fields: Map<String, Value>, request_timeo
     request.insert("id".into(), json!(id));
     request.insert("command".into(), json!(command));
     request.insert("createdUtc".into(), json!(iso));
-    request.insert("client".into(), json!(format!("pid {} ppid {}", std::process::id(), unsafe { getppid() })));
+    request.insert("client".into(), json!(v2::client_label()));
     request.insert("timeoutSeconds".into(), json!(request_timeout as i64));
     for (k, v) in fields {
         if !v.is_null() {
@@ -407,15 +406,28 @@ fn compile_line(kind: &str, m: &Value) -> String {
 
 fn print_status(e: &Value) {
     let playing = if truthy(e.get("isPlaying")) {
-        if truthy(e.get("bridgeStartedPlay")) { "yes, started by the bridge" } else { "yes, by a human" }
+        if truthy(e.get("bridgeStartedPlay")) {
+            let owner = str_of(e, "playOwner");
+            if owner.is_empty() {
+                "yes, started by the bridge".to_string()
+            } else {
+                let mine = if owner == v2::client_label() { " = YOU" } else { "" };
+                format!("yes, started by {owner}{mine}{}", v2::ago(str_of(e, "playStartedUtc")))
+            }
+        } else {
+            "yes, by a human".to_string()
+        }
     } else {
-        "no"
+        "no".to_string()
     };
     println!("  bridge: {} (v{}), editor pid {}, Unity {}", py(e.get("bridgeLabel")), py(e.get("bridgeVersion")), py(e.get("pid")), py(e.get("unityVersion")));
     println!("  compiling: {}, importing: {}, compile failed: {}", py(e.get("isCompiling")), py(e.get("isUpdating")), py(e.get("compileFailed")));
     println!("  playing: {playing}, paused: {}, Unity in front: {}, muted: {}", py(e.get("isPaused")), py(e.get("focused")), py(e.get("muted")));
     let running = if truthy(e.get("runningCommand")) { py(e.get("runningCommand")) } else { "-".to_string() };
-    println!("  queue: {}, running: {running}", py(e.get("queueLength")));
+    let last = if str_of(e, "lastClient").is_empty() { String::new() } else {
+        format!(", last: {} by {}{}", str_of(e, "lastCommand"), str_of(e, "lastClient"), v2::ago(str_of(e, "lastCommandUtc")))
+    };
+    println!("  queue: {}, running: {running}{last}", py(e.get("queueLength")));
     let join = |key: &str| list_of(e, key).iter().map(|v| py(Some(v))).collect::<Vec<_>>().join(", ");
     let open = join("openScenes");
     let dirty = join("dirtyScenes");
@@ -561,6 +573,7 @@ struct Args {
     if_slow: bool,
     no_restart: bool,
     fast: bool,
+    all: bool,
 }
 
 const KIT: &[&str] = &["state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait"];
@@ -581,6 +594,7 @@ fn options_for(command: &str) -> Vec<(&'static str, bool)> {
         "play" => list.extend([("--scene", true), ("--hide-debug-console", false), ("--fast", false)]),
         "run" => list.push(("--code", true)),
         "dump" => list.push(("--depth", true)),
+        "state" => list.push(("--all", false)),
         "restart" => list.push(("--if-slow", false)),
         "report" => list.push(("--days", true)),
         _ => {}
@@ -611,7 +625,7 @@ fn print_help() {
     println!("  result ID                          print the result of an earlier command by id");
     println!("\nno script in the project needed (works in Play mode, no compile, no domain reload):");
     println!("  run FILE.cs [arg] | run -e 'code'  compile a C# snippet outside the editor and run it inside; yield to wait");
-    println!("  state                              play state, scenes, canvases on screen, what can be clicked");
+    println!("  state [--all]                      play state, scenes, canvases on screen, what can be clicked (first 20; --all for every one)");
     println!("  dump [OBJECT] [--depth N]          the active hierarchy with components and texts");
     println!("  texts | clickables                 every visible text / everything that can be tapped");
     println!("  tap TARGET                         click a UI element by name, path end or the text on it");
@@ -718,6 +732,7 @@ fn parse_args() -> Args {
             "--if-slow" => args.if_slow = true,
             "--no-restart" => args.no_restart = true,
             "--fast" => args.fast = true,
+            "--all" => args.all = true,
             "--help" => {
                 print_help();
                 std::process::exit(0);

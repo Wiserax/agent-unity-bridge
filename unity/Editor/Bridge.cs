@@ -35,6 +35,10 @@ namespace AgentBridge
         private const string MuteGuardUntilKey = "AgentBridge.MuteGuardUntil";
         private const string ReloadStartKey = "AgentBridge.ReloadStart";
         private const string ReloadTimesKey = "AgentBridge.ReloadTimes";
+        private const string PlayOwnerKey = "AgentBridge.PlayOwner";
+        private const string PlayStartKey = "AgentBridge.PlayStart";
+        private const string LastClientKey = "AgentBridge.LastClient";
+        private const string LastCommandKey = "AgentBridge.LastCommand";
         private const int MaxLogLines = 400;
 
         /// <summary>A domain reload slower than this (median of the last five) means the editor needs a restart.</summary>
@@ -237,13 +241,16 @@ namespace AgentBridge
         public static string Label => _label;
 
         /// <summary>Bridge-started Play mode: muted, running in the background; restored by <see cref="EndBridgePlay"/>.</summary>
-        public static void BeginBridgePlay(bool hideDebugConsole = false)
+        public static void BeginBridgePlay(bool hideDebugConsole = false, string owner = null)
         {
             SessionState.SetBool(HideConsoleKey, hideDebugConsole);
             if (BridgePlay)
             {
                 return;
             }
+
+            SessionState.SetString(PlayOwnerKey, owner ?? "");
+            SessionState.SetString(PlayStartKey, Now());
 
             SessionState.SetInt(PrevMuteKey, EditorUtility.audioMasterMute ? 1 : 0);
             EditorUtility.audioMasterMute = true;
@@ -500,6 +507,12 @@ namespace AgentBridge
                 TryDelete(Path.Combine(Outbox, request.id + ".notice.json"));
                 Notified.Remove(request.id);
                 Current = NewState(request);
+                if (request.command != "status")
+                {
+                    SessionState.SetString(LastClientKey, request.client ?? "");
+                    SessionState.SetString(LastCommandKey, request.command + "|" + Now());
+                }
+
                 Current.startedUtc = Now();
                 Current.phaseUtc = Current.startedUtc;
                 Log($"[{request.id}] start {Describe(request)}", true);
@@ -686,6 +699,11 @@ namespace AgentBridge
                 runningCommand = Current?.request.command,
                 bridgeStartedPlay = BridgePlay && EditorApplication.isPlaying,
                 humanPlaying = HumanPlaying,
+                playOwner = BridgePlay && EditorApplication.isPlaying ? SessionState.GetString(PlayOwnerKey, "") : "",
+                playStartedUtc = BridgePlay && EditorApplication.isPlaying ? SessionState.GetString(PlayStartKey, "") : "",
+                lastClient = SessionState.GetString(LastClientKey, ""),
+                lastCommand = SessionState.GetString(LastCommandKey, "").Split('|')[0],
+                lastCommandUtc = SessionState.GetString(LastCommandKey, "").Contains("|") ? SessionState.GetString(LastCommandKey, "").Split('|')[1] : "",
                 muted = EditorUtility.audioMasterMute,
                 runInBackground = Application.runInBackground,
                 domainReloads = SessionState.GetInt(ReloadsKey, 0),

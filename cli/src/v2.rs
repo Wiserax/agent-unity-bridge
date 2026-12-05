@@ -237,10 +237,45 @@ pub fn run_fields(p: &Paths, args: &Args) -> Result<Map<String, Value>, i32> {
     }
 }
 
+/// Who is calling, in words another agent can recognise: UNITY_BRIDGE_CLIENT, or the Orca terminal, or the folder,
+/// plus the parent process id. Stable across the calls of one agent session.
+pub fn client_label() -> String {
+    extern "C" {
+        fn getppid() -> i32;
+    }
+    let ppid = unsafe { getppid() };
+    let name = std::env::var("UNITY_BRIDGE_CLIENT").ok().filter(|v| !v.is_empty())
+        .or_else(|| std::env::var("ORCA_TERMINAL_HANDLE").ok().filter(|v| !v.is_empty()).map(|h| h.chars().take(13).collect()))
+        .or_else(|| std::env::current_dir().ok().and_then(|d| d.file_name().map(|n| n.to_string_lossy().to_string())))
+        .unwrap_or_default();
+    format!("{name} pid {ppid}").trim().to_string()
+}
+
+/// ", 12 min ago" for a UTC stamp the editor wrote (yyyy-MM-ddTHH:mm:ss...); empty when it cannot be read.
+pub fn ago(utc: &str) -> String {
+    let n = |a: usize, b: usize| utc.get(a..b).and_then(|s| s.parse::<i64>().ok());
+    let (Some(y), Some(mo), Some(d), Some(h), Some(mi), Some(s)) = (n(0, 4), n(5, 7), n(8, 10), n(11, 13), n(14, 16), n(17, 19)) else {
+        return String::new();
+    };
+    // days from civil (Howard Hinnant)
+    let y2 = if mo <= 2 { y - 1 } else { y };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let doy = (153 * (if mo > 2 { mo - 3 } else { mo + 9 }) + 2) / 5 + d - 1;
+    let days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+    let then = days * 86400 + h * 3600 + mi * 60 + s;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_secs() as i64).unwrap_or(then);
+    let age = (now - then).max(0);
+    if age < 90 { format!(", {age} s ago") } else if age < 5400 { format!(", {} min ago", age / 60) } else { format!(", {:.1} h ago", age as f64 / 3600.0) }
+}
+
 pub fn kit_fields(args: &Args) -> Map<String, Value> {
     let mut f = Map::new();
     f.insert("op".into(), json!(args.command));
     f.insert("arg".into(), args.positional.first().map(|a| json!(a)).unwrap_or(Value::Null));
+    if args.command == "state" && args.all {
+        f.insert("arg".into(), json!("all"));
+    }
     if let Some(depth) = args.depth {
         f.insert("depth".into(), json!(depth));
     }

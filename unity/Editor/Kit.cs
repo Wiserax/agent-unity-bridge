@@ -467,7 +467,8 @@ namespace AgentBridge
         }
 
         /// <summary>Where the game is, as text: play state, time, scenes, canvases on screen, what can be clicked.</summary>
-        public static string State()
+        /// <summary>Where the game is, as text. Short by default: the first 20 clickables; <c>all</c> lists every one.</summary>
+        public static string State(bool all = false)
         {
             var sb = new StringBuilder();
             sb.AppendLine($"playing: {EditorApplication.isPlaying}, paused: {EditorApplication.isPaused}, timeScale: {Time.timeScale}, frame: {Time.frameCount}, time: {Time.time:0.0}");
@@ -493,11 +494,17 @@ namespace AgentBridge
 
             var clickables = Clickables();
             sb.AppendLine($"clickable ({clickables.Count}):");
-            foreach ((string path, string text, bool interactable) in clickables.Take(60))
+            int shown = all ? clickables.Count : Math.Min(clickables.Count, 20);
+            foreach ((string path, string text, bool interactable) in clickables.Take(shown))
             {
                 string[] parts = path.Split('/');
                 string shortPath = parts.Length <= 2 ? path : parts[parts.Length - 2] + "/" + parts[parts.Length - 1];
                 sb.AppendLine($"  {shortPath}{(string.IsNullOrEmpty(text) ? "" : $" \"{text}\"")}{(interactable ? "" : " (disabled)")}");
+            }
+
+            if (clickables.Count > shown)
+            {
+                sb.AppendLine($"  ... {clickables.Count - shown} more: state --all (or tap by the text you expect)");
             }
 
             return sb.ToString().TrimEnd();
