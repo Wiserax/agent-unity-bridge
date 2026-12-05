@@ -1,0 +1,985 @@
+//! unity-bridge: the command line of Agent-Unity Bridge. Agents drive one open, visible Unity editor with it.
+//!
+//! The client writes a command file into <project>/AgentBridge/inbox, the editor side (the package in unity/)
+//! runs it inside the open editor and writes <project>/AgentBridge/outbox/<id>.json. Files survive domain
+//! reloads and editor restarts, so nothing is lost while Unity is busy. See README.md and docs/COMMANDS.md.
+
+mod v2;
+
+use serde_json::{json, Map, Value};
+use std::fs;
+use std::io::Read;
+use std::path::{Component, Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const EXIT_NOT_RUNNING: i32 = 3;
+const EXIT_TIMEOUT: i32 = 4;
+/// How often the client looks for the result file. The editor ticks every 100 ms, so 10 ms adds nothing visible.
+const POLL: Duration = Duration::from_millis(10);
+
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+
+extern "C" {
+    fn signal(sig: i32, handler: usize) -> usize;
+}
+
+extern "C" fn on_sigint(_sig: i32) {
+    INTERRUPTED.store(true, Ordering::SeqCst);
+}
+
+struct Paths {
+    project: String,
+    unity_app: String,
+    hold_if_running: Vec<String>,
+    remind_in: Vec<String>,
+    inbox: PathBuf,
+    outbox: PathBuf,
+    current: PathBuf,
+    heartbeat: PathBuf,
+}
+
+impl Paths {
+    fn new() -> Paths {
+        let env = |key: &str| std::env::var(key).ok().filter(|s| !s.is_empty());
+        let config = env("HOME")
+            .and_then(|home| read_json(&Path::new(&home).join(".config/unity-bridge/config.json")))
+            .unwrap_or(Value::Null);
+        let from_config = |key: &str| config.get(key).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+        // Order: the environment, the config file, then the Unity project around the current folder.
+        let project = env("UNITY_BRIDGE_PROJECT").or_else(|| from_config("project")).or_else(project_around_cwd).unwrap_or_default();
+        let unity_app = env("UNITY_BRIDGE_APP").or_else(|| from_config("unityApp")).unwrap_or_else(|| {
+            let version = fs::read_to_string(Path::new(&project).join("ProjectSettings/ProjectVersion.txt"))
+                .ok()
+                .and_then(|text| text.lines().find_map(|l| l.strip_prefix("m_EditorVersion:").map(|v| v.trim().to_string())))
+                .unwrap_or_default();
+            format!("/Applications/Unity/Hub/Editor/{version}/Unity.app")
+        });
+        let hold_if_running = env("UNITY_BRIDGE_HOLD_IF_RUNNING")
+            .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
+            .or_else(|| config.get("holdIfRunning").and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()))
+            .unwrap_or_default();
+        let remind_in = config.get("remindIn").and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+            .unwrap_or_default();
+        let bridge = Path::new(&project).join("AgentBridge");
+        Paths {
+            remind_in,
+            hold_if_running,
+            inbox: bridge.join("inbox"),
+            outbox: bridge.join("outbox"),
+            current: bridge.join("state").join("current.json"),
+            heartbeat: bridge.join("heartbeat.json"),
+            project,
+            unity_app,
+        }
+    }
+}
+
+/// The Unity project (a folder with Assets and ProjectSettings) that contains the current folder.
+fn project_around_cwd() -> Option<String> {
+    let mut dir = std::env::current_dir().ok()?;
+    loop {
+        if dir.join("Assets").is_dir() && dir.join("ProjectSettings").is_dir() {
+            return Some(dir.to_string_lossy().into_owned());
+        }
+        if !dir.pop() {
+            return None;
+        }
+    }
+}
+
+// =====================================================================================================================
+// Small helpers
+// =====================================================================================================================
+
+fn read_json(path: &Path) -> Option<Value> {
+    let mut text = String::new();
+    fs::File::open(path).ok()?.read_to_string(&mut text).ok()?;
+    serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
+}
+
+/// Days since 1970-01-01 to (year, month, day).
+fn civil(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = (if mp < 10 { mp + 3 } else { mp - 9 }) as u32;
+    (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, d)
+}
+
+/// (compact stamp for ids, ISO 8601 UTC) for now.
+fn utc_now() -> (String, String) {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    let secs = now.as_secs() as i64;
+    let micros = now.subsec_micros();
+    let (y, mo, d) = civil(secs.div_euclid(86_400));
+    let rem = secs.rem_euclid(86_400);
+    let (h, mi, s) = (rem / 3600, rem % 3600 / 60, rem % 60);
+    (
+        format!("{y:04}{mo:02}{d:02}T{h:02}{mi:02}{s:02}{micros:06}"),
+        format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}.{micros:06}+00:00"),
+    )
+}
+
+fn random_hex6() -> String {
+    let mut bytes = [0u8; 3];
+    let ok = fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut bytes)).is_ok();
+    if !ok {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().subsec_nanos();
+        let mixed = nanos ^ std::process::id().wrapping_mul(2_654_435_761);
+        bytes = [mixed as u8, (mixed >> 8) as u8, (mixed >> 16) as u8];
+    }
+    format!("{:02x}{:02x}{:02x}", bytes[0], bytes[1], bytes[2])
+}
+
+fn heartbeat_age(p: &Paths) -> Option<f64> {
+    let modified = fs::metadata(&p.heartbeat).ok()?.modified().ok()?;
+    Some(SystemTime::now().duration_since(modified).map(|d| d.as_secs_f64()).unwrap_or(0.0))
+}
+
+/// (visible editors, batch-mode Unitys) on this project, as pids.
+fn editor_processes(p: &Paths) -> (Vec<i64>, Vec<i64>) {
+    let out = Command::new("ps").args(["-axww", "-o", "pid=,command="]).output();
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let project = fs::canonicalize(&p.project)
+        .map(|x| x.to_string_lossy().into_owned())
+        .unwrap_or_else(|_| p.project.clone());
+    let project = project.trim_end_matches('/').to_lowercase();
+    let (mut visible, mut batch) = (Vec::new(), Vec::new());
+    for line in text.lines() {
+        let line = line.trim();
+        if !line.contains("Unity.app/Contents/MacOS/Unity") {
+            continue;
+        }
+        let (pid, command) = line.split_once(' ').unwrap_or((line, ""));
+        let low = command.to_lowercase();
+        if !low.contains("-projectpath") || !low.contains(&project) || low.contains("assetimportworker") {
+            continue;
+        }
+        let pid = pid.parse::<i64>().unwrap_or(0);
+        if low.contains("-batchmode") {
+            batch.push(pid);
+        } else {
+            visible.push(pid);
+        }
+    }
+    (visible, batch)
+}
+
+/// Text of a macOS permission dialog about Unity (read only, never clicked), or None.
+fn system_dialog_text() -> Option<String> {
+    let mut child = Command::new("osascript")
+        .args(["-e", "tell application \"System Events\" to get value of static texts of windows of process \"UserNotificationCenter\""])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    let started = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if started.elapsed() > Duration::from_secs(5) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Err(_) => return None,
+        }
+    }
+    let mut out = String::new();
+    child.stdout.take()?.read_to_string(&mut out).ok()?;
+    let out = out.trim().to_string();
+    if out.contains("Unity") { Some(out) } else { None }
+}
+
+fn bridge_hint(p: &Paths) {
+    if let Some(dialog) = system_dialog_text() {
+        eprintln!("a macOS dialog blocks Unity: {dialog:?}. Only a person may answer it.");
+    }
+    match heartbeat_age(p) {
+        None => eprintln!("no heartbeat file: the bridge is not loaded in the editor (Assets/Editor/AgentBridge missing or not compiled)"),
+        Some(age) if age > 15.0 => eprintln!("bridge heartbeat is {age:.0} s old: the editor main thread is busy (import, compile, modal dialog)"),
+        _ => {}
+    }
+}
+
+fn running_id(p: &Paths) -> Option<String> {
+    read_json(&p.current)?.get("request")?.get("id")?.as_str().map(str::to_string)
+}
+
+fn cancel_if_queued(inbox_file: &Path) -> bool {
+    fs::remove_file(inbox_file).is_ok()
+}
+
+/// A JSON value printed the way the Python client printed it (True / False / None).
+fn py(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => "None".to_string(),
+        Some(Value::Bool(true)) => "True".to_string(),
+        Some(Value::Bool(false)) => "False".to_string(),
+        Some(Value::String(s)) => s.clone(),
+        Some(other) => other.to_string(),
+    }
+}
+
+fn truthy(v: Option<&Value>) -> bool {
+    match v {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(Value::Number(n)) => n.as_f64().map(|x| x != 0.0).unwrap_or(false),
+        Some(Value::Array(a)) => !a.is_empty(),
+        Some(Value::Object(o)) => !o.is_empty(),
+    }
+}
+
+fn str_of<'a>(v: &'a Value, key: &str) -> &'a str {
+    v.get(key).and_then(Value::as_str).unwrap_or("")
+}
+
+fn list_of<'a>(v: &'a Value, key: &str) -> &'a [Value] {
+    v.get(key).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
+}
+
+fn clip(line: &str, max: usize) -> &str {
+    match line.char_indices().nth(max) {
+        Some((i, _)) => &line[..i],
+        None => line,
+    }
+}
+
+fn exit_code(status: &str) -> i32 {
+    match status {
+        "ok" => 0,
+        "failed" => 1,
+        "error" | "interrupted" => 2,
+        "blocked" => 5,
+        _ => 2,
+    }
+}
+
+fn abspath(path: &str) -> String {
+    let joined = if Path::new(path).is_absolute() {
+        PathBuf::from(path)
+    } else {
+        std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/")).join(path)
+    };
+    let mut out = PathBuf::new();
+    for part in joined.components() {
+        match part {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other.as_os_str()),
+        }
+    }
+    out.to_string_lossy().into_owned()
+}
+
+// =====================================================================================================================
+// Sending
+// =====================================================================================================================
+
+fn send_with_deadline(p: &Paths, command: &str, fields: Map<String, Value>, timeout: f64, wait: f64) -> Option<Value> {
+    send_full(p, command, fields, timeout, wait, false)
+}
+
+/// Queue one command and wait for its result. Returns the result, or None on timeout.
+fn send(p: &Paths, command: &str, fields: Map<String, Value>, timeout: f64, quiet: bool) -> Option<Value> {
+    send_full(p, command, fields, timeout, timeout, quiet)
+}
+
+fn send_full(p: &Paths, command: &str, fields: Map<String, Value>, request_timeout: f64, timeout: f64, quiet: bool) -> Option<Value> {
+    let (stamp, iso) = utc_now();
+    let id = format!("{stamp}-{command}-{}", random_hex6());
+    let mut request = Map::new();
+    request.insert("id".into(), json!(id));
+    request.insert("command".into(), json!(command));
+    request.insert("createdUtc".into(), json!(iso));
+    request.insert("client".into(), json!(v2::client_label()));
+    request.insert("timeoutSeconds".into(), json!(request_timeout as i64));
+    for (k, v) in fields {
+        if !v.is_null() {
+            request.insert(k, v);
+        }
+    }
+
+    let _ = fs::create_dir_all(&p.inbox);
+    let inbox_file = p.inbox.join(format!("{id}.json"));
+    let tmp = p.inbox.join(format!("{id}.json.tmp"));
+    if let Err(e) = fs::write(&tmp, Value::Object(request).to_string()).and_then(|_| fs::rename(&tmp, &inbox_file)) {
+        eprintln!("could not write the command file {}: {e}", inbox_file.display());
+        return Some(json!({"status": "error", "message": "could not write the command file", "command": command, "id": id}));
+    }
+
+    let result_file = p.outbox.join(format!("{id}.json"));
+    let notice_file = p.outbox.join(format!("{id}.notice.json"));
+    let mut noticed = false;
+    let mut warned_stale = false;
+    let started = Instant::now();
+    let deadline = Duration::from_secs_f64(timeout.max(0.0));
+    let mut last_alive_check = Instant::now();
+    let mut last_notice_check = Instant::now();
+
+    while started.elapsed() < deadline {
+        if INTERRUPTED.load(Ordering::SeqCst) {
+            if cancel_if_queued(&inbox_file) {
+                println!("\ninterrupted: {command} was still queued and has been removed");
+            } else {
+                println!("\ninterrupted: {command} keeps running in the editor; later: unity-bridge result {id}");
+            }
+            std::process::exit(130);
+        }
+        if result_file.exists() {
+            // The editor writes a temp file and renames it, so the file is complete; retry once in case of a race.
+            for _ in 0..20 {
+                if let Some(result) = read_json(&result_file) {
+                    return Some(result);
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            return read_json(&result_file);
+        }
+        if !noticed && last_notice_check.elapsed() > Duration::from_millis(200) {
+            last_notice_check = Instant::now();
+            if notice_file.exists() {
+                noticed = true;
+                if let Some(notice) = read_json(&notice_file) {
+                    println!("{command}: {}: {}", py(notice.get("status")), py(notice.get("message")));
+                }
+            }
+        }
+        if last_alive_check.elapsed() > Duration::from_secs(10) {
+            last_alive_check = Instant::now();
+            if let Some(age) = heartbeat_age(p) {
+                if age > 30.0 && !warned_stale {
+                    warned_stale = true;
+                    eprintln!("note: the editor has not ticked for {age:.0} s (busy, or blocked by a dialog)");
+                    if let Some(dialog) = system_dialog_text() {
+                        eprintln!("a macOS dialog blocks Unity: {dialog:?}. Only a person may answer it.");
+                    }
+                }
+            }
+            if editor_processes(p).0.is_empty() {
+                eprintln!("the Unity editor is gone (it quit or crashed) while waiting");
+                cancel_if_queued(&inbox_file);
+                return Some(json!({"status": "error", "message": "editor not running", "command": command, "id": id}));
+            }
+        }
+        std::thread::sleep(POLL);
+    }
+
+    if cancel_if_queued(&inbox_file) {
+        eprintln!("{command}: timeout after {timeout:.0} s before the editor started it (editor busy, or a person kept playing); removed from the queue, nothing was run");
+    } else if running_id(p).as_deref() == Some(id.as_str()) {
+        eprintln!("{command}: timeout after {timeout:.0} s, still running in the editor; the result will be at {} (unity-bridge result {id})", result_file.display());
+    } else {
+        eprintln!("{command}: timeout after {timeout:.0} s with no answer from the bridge (modal dialog in the editor, or a long import)");
+    }
+    if !quiet {
+        bridge_hint(p);
+    }
+    None
+}
+
+// =====================================================================================================================
+// Printing
+// =====================================================================================================================
+
+fn compile_line(kind: &str, m: &Value) -> String {
+    let mut text = str_of(m, "message").to_string();
+    let location = format!("{}({},{})", py(m.get("file")), py(m.get("line")), py(m.get("column")));
+    if text.starts_with(&location) {
+        text = text[location.len()..].trim_start_matches([':', ' ']).to_string();
+    }
+    format!("  {kind} {location}: {text}")
+}
+
+fn print_status(e: &Value) {
+    let playing = if truthy(e.get("isPlaying")) {
+        if truthy(e.get("bridgeStartedPlay")) {
+            let owner = str_of(e, "playOwner");
+            if owner.is_empty() {
+                "yes, started by the bridge".to_string()
+            } else {
+                let mine = if owner == v2::client_label() { " = YOU" } else { "" };
+                format!("yes, started by {owner}{mine}{}", v2::ago(str_of(e, "playStartedUtc")))
+            }
+        } else {
+            "yes, by a human".to_string()
+        }
+    } else {
+        "no".to_string()
+    };
+    println!("  bridge: {} (v{}), editor pid {}, Unity {}", py(e.get("bridgeLabel")), py(e.get("bridgeVersion")), py(e.get("pid")), py(e.get("unityVersion")));
+    println!("  compiling: {}, importing: {}, compile failed: {}", py(e.get("isCompiling")), py(e.get("isUpdating")), py(e.get("compileFailed")));
+    println!("  playing: {playing}, paused: {}, Unity in front: {}, muted: {}", py(e.get("isPaused")), py(e.get("focused")), py(e.get("muted")));
+    let running = if truthy(e.get("runningCommand")) { py(e.get("runningCommand")) } else { "-".to_string() };
+    let last = if str_of(e, "lastClient").is_empty() { String::new() } else {
+        format!(", last: {} by {}{}", str_of(e, "lastCommand"), str_of(e, "lastClient"), v2::ago(str_of(e, "lastCommandUtc")))
+    };
+    println!("  queue: {}, running: {running}{last}", py(e.get("queueLength")));
+    let join = |key: &str| list_of(e, key).iter().map(|v| py(Some(v))).collect::<Vec<_>>().join(", ");
+    let open = join("openScenes");
+    let dirty = join("dirtyScenes");
+    println!("  open scenes: {}{}", if open.is_empty() { "-" } else { &open }, if dirty.is_empty() { String::new() } else { format!("; UNSAVED: {dirty}") });
+    println!("  Game view: {}x{}, domain reloads this session: {}", py(e.get("gameViewWidth")), py(e.get("gameViewHeight")), py(e.get("domainReloads")));
+    if let Some(line) = v2::health_line(e) {
+        println!("{line}");
+    }
+    for m in list_of(e, "compileErrors") {
+        println!("{}", compile_line("error", m));
+    }
+}
+
+fn print_result(result: &Value, verbose: bool) {
+    let command = str_of(result, "command");
+    let seconds = result.get("seconds").and_then(Value::as_f64).unwrap_or(0.0);
+    let queued = result.get("queuedSeconds").and_then(Value::as_f64).unwrap_or(0.0);
+    let queued_text = if queued >= 1.0 { format!(" (queued {queued:.1} s)") } else { String::new() };
+    println!("{}: {} in {seconds:.1} s{queued_text}: {}", py(result.get("command")), py(result.get("status")), str_of(result, "message"));
+
+    if command == "status" {
+        print_status(result.get("editor").unwrap_or(&Value::Null));
+    }
+
+    if command == "refresh" || command == "execute" {
+        let messages = list_of(result, "compileMessages");
+        let errors: Vec<&Value> = messages.iter().filter(|m| str_of(m, "type") == "error").collect();
+        if command == "refresh" || !errors.is_empty() {
+            let count = |key: &str| result.get(key).filter(|v| !v.is_null()).map(|v| py(Some(v))).unwrap_or_else(|| "0".to_string());
+            println!("  compiled: {}, errors: {}, warnings in this compile: {}", py(result.get("compiled")), count("compileErrorCount"), count("compileWarningCount"));
+        }
+        for m in &errors {
+            println!("{}", compile_line("error", m));
+        }
+        if verbose {
+            for m in messages.iter().filter(|m| str_of(m, "type") == "warning") {
+                println!("{}", compile_line("warning", m));
+            }
+        }
+    }
+
+    if command == "run-tests" {
+        if let Some(t) = result.get("tests").filter(|t| truthy(t.get("mode"))) {
+            println!("  {}: total {}, passed {}, failed {}, skipped {}, inconclusive {}, {} s", py(t.get("mode")), py(t.get("total")), py(t.get("passed")),
+                py(t.get("failed")), py(t.get("skipped")), py(t.get("inconclusive")), py(t.get("seconds")));
+            for f in list_of(t, "failures") {
+                println!("  FAILED {}", py(f.get("name")));
+                for line in str_of(f, "message").trim().lines().take(if verbose { 40 } else { 4 }) {
+                    println!("      {line}");
+                }
+            }
+            if truthy(t.get("error")) {
+                println!("  run error: {}", py(t.get("error")));
+            }
+            if truthy(t.get("resultsFile")) {
+                println!("  results: {}", py(t.get("resultsFile")));
+                println!("  NUnit xml: {}", py(t.get("xmlFile")));
+            }
+        }
+    }
+
+    if command == "execute" {
+        if truthy(result.get("returnValue")) {
+            println!("  returned: {}", py(result.get("returnValue")));
+        }
+        if truthy(result.get("exception")) {
+            println!("  exception:");
+            for line in str_of(result, "exception").lines().take(if verbose { 60 } else { 12 }) {
+                println!("      {line}");
+            }
+        }
+        let logs = list_of(result, "logs");
+        if !logs.is_empty() {
+            let note = if verbose || logs.len() <= 25 { "" } else { " (last 25; --verbose for all)" };
+            println!("  log lines: {}{note}", logs.len());
+        }
+        let shown = if verbose { logs } else { &logs[logs.len().saturating_sub(25)..] };
+        for line in shown {
+            println!("    {}", clip(&py(Some(line)), 400));
+        }
+    }
+
+    if command == "run" || command == "kit" {
+        if truthy(result.get("returnValue")) {
+            for line in str_of(result, "returnValue").lines() {
+                println!("  {line}");
+            }
+        }
+        if truthy(result.get("exception")) {
+            println!("  exception:");
+            for line in str_of(result, "exception").lines().take(if verbose { 60 } else { 12 }) {
+                println!("      {line}");
+            }
+        }
+        // A kit command that worked needs no game log: the answer is the value. Logs come with a failure or -v.
+        let all = list_of(result, "logs");
+        let quiet = command == "kit" && str_of(result, "status") == "ok" && !verbose;
+        let logs = if quiet { &all[..0] } else { all };
+        if !logs.is_empty() {
+            let note = if verbose || logs.len() <= 25 { "" } else { " (last 25; --verbose for all)" };
+            println!("  log lines: {}{note}", logs.len());
+        }
+        let shown = if verbose { logs } else { &logs[logs.len().saturating_sub(25)..] };
+        for line in shown {
+            println!("    {}", clip(&py(Some(line)), 400));
+        }
+    }
+
+    if command == "run-tests" && verbose {
+        for line in list_of(result, "logs") {
+            println!("    {}", clip(&py(Some(line)), 400));
+        }
+    }
+
+    for note in list_of(result, "notes") {
+        println!("  note: {}", py(Some(note)));
+    }
+}
+
+// =====================================================================================================================
+// Arguments
+// =====================================================================================================================
+
+#[derive(Default)]
+struct Args {
+    command: String,
+    positional: Vec<String>,
+    timeout: Option<f64>,
+    json: bool,
+    verbose: bool,
+    force: bool,
+    visible: bool,
+    hide_debug_console: bool,
+    filter: Option<String>,
+    test: Option<String>,
+    assembly: Option<String>,
+    category: Option<String>,
+    scene: Option<String>,
+    settle: Option<f64>,
+    env: Vec<String>,
+    code: Option<String>,
+    depth: Option<i64>,
+    if_slow: bool,
+    no_restart: bool,
+    fast: bool,
+    all: bool,
+}
+
+const KIT: &[&str] = &["state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait"];
+
+const COMMANDS: &[&str] = &["open", "status", "refresh", "run-tests", "execute", "play", "stop", "screenshot", "game-view-size", "open-scene", "result",
+    "run", "state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait", "restart", "feedback", "report", "hook"];
+
+/// (flag, takes a value) allowed for each command; --timeout, --json, --verbose are common to all.
+fn options_for(command: &str) -> Vec<(&'static str, bool)> {
+    let mut list = vec![("--timeout", true), ("--json", false), ("--verbose", false), ("--help", false), ("--no-restart", false)];
+    if !matches!(command, "status" | "result") {
+        list.push(("--force", false));
+    }
+    match command {
+        "run-tests" => list.extend([("--filter", true), ("--test", true), ("--assembly", true), ("--category", true), ("--env", true),
+            ("--visible", false), ("--hide-debug-console", false)]),
+        "execute" => list.push(("--settle", true)),
+        "play" => list.extend([("--scene", true), ("--hide-debug-console", false), ("--fast", false)]),
+        "run" => list.push(("--code", true)),
+        "dump" => list.push(("--depth", true)),
+        "state" => list.push(("--all", false)),
+        "restart" => list.push(("--if-slow", false)),
+        "report" => list.push(("--days", true)),
+        _ => {}
+    }
+    list
+}
+
+fn usage_error(message: &str) -> ! {
+    let typed: Vec<String> = std::env::args().skip(1).collect();
+    v2::log_miss(&Paths::new(), "usage", &format!("{} => {message}", typed.join(" ")));
+    eprintln!("usage: unity-bridge [-h] {{{}}} ...", COMMANDS.join(","));
+    eprintln!("unity-bridge: error: {message}");
+    std::process::exit(2);
+}
+
+fn print_help() {
+    println!("usage: unity-bridge <command> [options]   (manual: UNITY-BRIDGE.md next to this tool)\n");
+    println!("  open [--force]                     start the editor if it is not running, wait for the bridge");
+    println!("  status                             editor state");
+    println!("  refresh                            import changed files, wait for the compiler, list errors");
+    println!("  run-tests EditMode|PlayMode        [--filter R] [--test NAME] [--assembly A] [--category C] [--env K=V] [--visible] [--hide-debug-console]");
+    println!("  execute Namespace.Type.Method [arg] [--settle S]   call a public static editor method");
+    println!("  play [--scene S] [--hide-debug-console]            enter Play mode (muted, runs in the background)");
+    println!("  stop                               leave Play mode");
+    println!("  screenshot PATH                    Game view to a PNG");
+    println!("  game-view-size WxH                 Game view rendering resolution, e.g. 1080x2316");
+    println!("  open-scene SCENE                   open a scene in the editor");
+    println!("  result ID                          print the result of an earlier command by id");
+    println!("\nno script in the project needed (works in Play mode, no compile, no domain reload):");
+    println!("  run FILE.cs [arg] | run -e 'code'  compile a C# snippet outside the editor and run it inside; yield to wait");
+    println!("  state [--all]                      play state, scenes, canvases on screen, what can be clicked (first 20; --all for every one)");
+    println!("  dump [OBJECT] [--depth N]          the active hierarchy with components and texts");
+    println!("  texts | clickables                 every visible text / everything that can be tapped");
+    println!("  tap TARGET                         click a UI element by name, path end or the text on it");
+    println!("  active NAME                        true or false");
+    println!("  wait CONDITION [--timeout S]       block until active:X, inactive:X, text:X, notext:X, scene:X, playing, stopped (join with ' & ')");
+    println!("  timescale X                        Time.timeScale");
+    println!("  restart [--if-slow] [--force]      close the editor and start a fresh one (cures slow domain reloads)");
+    println!("  play --fast                        enter Play mode without a domain reload (not for final verification)");
+    println!("\nmake the bridge better:");
+    println!("  feedback \"text\"                    one line on what was slow, missing, wrong or confusing in the bridge");
+    println!("  report [--days N]                  where the editor time went, cheap-command share, habits caught, feedback");
+    println!("  hook remind | hook guard           for agent harness hooks: print the rules at session start; block direct Unity commands");
+    println!("\ncommon: --timeout S, --json, --verbose / -v, --force (run even while a human is in Play mode or a scene is unsaved)");
+    println!("project: UNITY_BRIDGE_PROJECT, else ~/.config/unity-bridge/config.json, else the Unity project around the current folder");
+}
+
+fn parse_args() -> Args {
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    let mut args = Args::default();
+    let mut i;
+    // The command is the first token that is not a flag (argparse wants it first; so do we).
+    match raw.first().map(String::as_str) {
+        None => usage_error("the following arguments are required: command"),
+        Some("-h") | Some("--help") => {
+            print_help();
+            std::process::exit(0);
+        }
+        Some(c) if COMMANDS.contains(&c) => {
+            args.command = c.to_string();
+            i = 1;
+        }
+        Some(c) => usage_error(&format!("argument command: invalid choice: '{c}' (choose from {})", COMMANDS.join(", "))),
+    }
+
+    let options = options_for(&args.command);
+    let mut only_positional = false;
+    while i < raw.len() {
+        let token = raw[i].clone();
+        i += 1;
+        let looks_negative_number = token.starts_with('-') && token[1..].parse::<f64>().is_ok();
+        if only_positional || !token.starts_with('-') || token == "-" || looks_negative_number {
+            args.positional.push(token);
+            continue;
+        }
+        if token == "--" {
+            only_positional = true;
+            continue;
+        }
+        if token == "-h" {
+            print_help();
+            std::process::exit(0);
+        }
+        let (name, inline) = match token.split_once('=') {
+            Some((n, v)) if n.starts_with("--") => (n.to_string(), Some(v.to_string())),
+            _ => (token.clone(), None),
+        };
+        let name = match name.as_str() {
+            "-v" => "--verbose".to_string(),
+            "-e" => "--code".to_string(),
+            _ => name,
+        };
+        // argparse accepts unique prefixes of long options.
+        let exact = options.iter().find(|(flag, _)| *flag == name);
+        let matched: Vec<&(&str, bool)> = match exact {
+            Some(found) => vec![found],
+            None => options.iter().filter(|(flag, _)| name.starts_with("--") && name.len() > 2 && flag.starts_with(&name)).collect(),
+        };
+        if matched.is_empty() {
+            usage_error(&format!("unrecognized arguments: {token}"));
+        }
+        if matched.len() > 1 {
+            usage_error(&format!("ambiguous option: {name}"));
+        }
+        let (flag, takes_value) = *matched[0];
+        let value = if takes_value {
+            match inline {
+                Some(v) => v,
+                None if i < raw.len() => {
+                    i += 1;
+                    raw[i - 1].clone()
+                }
+                None => usage_error(&format!("argument {flag}: expected one argument")),
+            }
+        } else {
+            String::new()
+        };
+        let number = |v: &str| v.parse::<f64>().unwrap_or_else(|_| usage_error(&format!("argument {flag}: invalid float value: '{v}'")));
+        match flag {
+            "--timeout" => args.timeout = Some(number(&value)),
+            "--settle" => args.settle = Some(number(&value)),
+            "--json" => args.json = true,
+            "--verbose" => args.verbose = true,
+            "--force" => args.force = true,
+            "--visible" => args.visible = true,
+            "--hide-debug-console" => args.hide_debug_console = true,
+            "--filter" => args.filter = Some(value),
+            "--test" => args.test = Some(value),
+            "--assembly" => args.assembly = Some(value),
+            "--category" => args.category = Some(value),
+            "--scene" => args.scene = Some(value),
+            "--env" => args.env.push(value),
+            "--code" => args.code = Some(value),
+            "--depth" | "--days" => args.depth = Some(number(&value) as i64),
+            "--if-slow" => args.if_slow = true,
+            "--no-restart" => args.no_restart = true,
+            "--fast" => args.fast = true,
+            "--all" => args.all = true,
+            "--help" => {
+                print_help();
+                std::process::exit(0);
+            }
+            _ => {}
+        }
+    }
+
+    let (min, max, names) = match args.command.as_str() {
+        "run-tests" => (1, 1, "mode"),
+        "execute" => (1, 2, "method"),
+        "screenshot" => (1, 1, "path"),
+        "game-view-size" => (1, 1, "size"),
+        "open-scene" => (1, 1, "scene"),
+        "result" => (1, 1, "id"),
+        "run" => (0, 2, "file"),
+        "dump" => (0, 1, "object"),
+        "feedback" => (1, 200, "text"),
+        "hook" => (1, 1, "remind|guard"),
+        "tap" | "active" | "timescale" | "wait" => (1, 1, "target"),
+        _ => (0, 0, ""),
+    };
+    if args.positional.len() < min {
+        usage_error(&format!("the following arguments are required: {names}"));
+    }
+    if args.positional.len() > max {
+        usage_error(&format!("unrecognized arguments: {}", args.positional[max..].join(" ")));
+    }
+    if args.command == "run-tests" && !matches!(args.positional[0].as_str(), "EditMode" | "PlayMode") {
+        usage_error(&format!("argument mode: invalid choice: '{}' (choose from EditMode, PlayMode)", args.positional[0]));
+    }
+    args
+}
+
+fn opt(v: &Option<String>) -> Value {
+    v.as_ref().map(|s| json!(s)).unwrap_or(Value::Null)
+}
+
+fn build_fields(args: &Args) -> Map<String, Value> {
+    let mut f = Map::new();
+    match args.command.as_str() {
+        "run-tests" => {
+            let mut env = args.env.clone();
+            if args.visible {
+                env.push("QA_VISIBLE=1".to_string());
+            }
+            f.insert("mode".into(), json!(args.positional[0]));
+            f.insert("filter".into(), opt(&args.filter));
+            f.insert("test".into(), opt(&args.test));
+            f.insert("assembly".into(), opt(&args.assembly));
+            f.insert("category".into(), opt(&args.category));
+            f.insert("env".into(), if env.is_empty() { Value::Null } else { json!(env) });
+            f.insert("force".into(), json!(args.force));
+            f.insert("hideDebugConsole".into(), json!(args.hide_debug_console));
+        }
+        "execute" => {
+            f.insert("method".into(), json!(args.positional[0]));
+            f.insert("arg".into(), args.positional.get(1).map(|s| json!(s)).unwrap_or(Value::Null));
+            f.insert("settle".into(), args.settle.map(|s| json!(s)).unwrap_or(Value::Null));
+            f.insert("force".into(), json!(args.force));
+        }
+        "play" => {
+            f.insert("scene".into(), opt(&args.scene));
+            f.insert("force".into(), json!(args.force));
+            f.insert("hideDebugConsole".into(), json!(args.hide_debug_console));
+            if args.fast {
+                f.insert("fast".into(), json!(true));
+            }
+        }
+        "stop" | "refresh" => {
+            f.insert("force".into(), json!(args.force));
+        }
+        "screenshot" => {
+            f.insert("path".into(), json!(abspath(&args.positional[0])));
+            f.insert("force".into(), json!(args.force));
+        }
+        "game-view-size" => {
+            let size = args.positional[0].to_lowercase();
+            let parsed = size.split_once('x').and_then(|(w, h)| Some((w.parse::<i64>().ok()?, h.parse::<i64>().ok()?)));
+            let (w, h) = parsed.unwrap_or_else(|| usage_error("argument size: size must look like 1080x2316"));
+            f.insert("width".into(), json!(w));
+            f.insert("height".into(), json!(h));
+            f.insert("force".into(), json!(args.force));
+        }
+        "open-scene" => {
+            f.insert("scene".into(), json!(args.positional[0]));
+            f.insert("force".into(), json!(args.force));
+        }
+        _ => {}
+    }
+    f
+}
+
+fn default_timeout(command: &str) -> f64 {
+    match command {
+        "status" => 30.0,
+        "refresh" | "execute" | "run" => 900.0,
+        "wait" => 60.0,
+        "state" | "dump" | "texts" | "clickables" | "tap" | "active" | "timescale" => 30.0,
+        "run-tests" => 3600.0,
+        "play" | "stop" => 300.0,
+        "screenshot" | "open-scene" => 120.0,
+        "game-view-size" => 60.0,
+        _ => 600.0,
+    }
+}
+
+// =====================================================================================================================
+// Commands
+// =====================================================================================================================
+
+fn cmd_open(p: &Paths, args: &Args) -> i32 {
+    let timeout = args.timeout.unwrap_or(900.0);
+    let (visible, batch) = editor_processes(p);
+    if let Some(pid) = batch.first() {
+        eprintln!("a batch-mode Unity runs on this project (pid {pid}); it must end first (never use -batchmode here)");
+        return 5;
+    }
+    if let Some(pid) = visible.first() {
+        println!("the editor is already open (pid {pid}); waiting for the bridge");
+    } else {
+        if let Some(name) = v2::held_by(p).filter(|_| !args.force) {
+            eprintln!("{name} is running: not starting Unity now; try again later or pass --force");
+            return 5;
+        }
+        println!("starting the Unity editor on {} (visible, in the background)", p.project);
+        let started = Command::new("open").args(["-g", "-na", &p.unity_app, "--args", "-projectPath", &p.project]).status();
+        if !started.map(|s| s.success()).unwrap_or(false) {
+            eprintln!("could not start {}", p.unity_app);
+            return 2;
+        }
+    }
+
+    let started = Instant::now();
+    while started.elapsed().as_secs_f64() < timeout {
+        if !editor_processes(p).0.is_empty() && heartbeat_age(p).map(|a| a < 30.0).unwrap_or(false) {
+            let left = timeout - started.elapsed().as_secs_f64();
+            if let Some(result) = send(p, "status", Map::new(), left.clamp(5.0, 60.0), true) {
+                print_result(&result, false);
+                return 0;
+            }
+        }
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    eprintln!("the bridge did not answer within {timeout} s");
+    bridge_hint(p);
+    EXIT_TIMEOUT
+}
+
+fn cmd_result(p: &Paths, args: &Args) -> i32 {
+    let id = &args.positional[0];
+    let path = p.outbox.join(format!("{id}.json"));
+    let Some(result) = read_json(&path) else {
+        if running_id(p).as_deref() == Some(id.as_str()) {
+            println!("{id} is still running");
+        } else {
+            println!("no result for {id} yet");
+        }
+        return 2;
+    };
+    show(&result, args);
+    exit_code(str_of(&result, "status"))
+}
+
+fn show(result: &Value, args: &Args) {
+    if args.json {
+        println!("{}", serde_json::to_string_pretty(result).unwrap_or_default());
+    } else {
+        print_result(result, args.verbose);
+    }
+}
+
+fn main() {
+    unsafe {
+        signal(2, on_sigint as *const () as usize);
+        // A closed pipe (unity-bridge ... | head) ends the client quietly instead of a panic.
+        signal(13, 0);
+    }
+    let args = parse_args();
+    let p = Paths::new();
+    if args.command == "hook" {
+        std::process::exit(v2::hook(&p, &args.positional[0]));
+    }
+    if p.project.is_empty() {
+        eprintln!("no Unity project: run inside one, set UNITY_BRIDGE_PROJECT, or put {{\"project\": \"/path\"}} in ~/.config/unity-bridge/config.json");
+        std::process::exit(EXIT_NOT_RUNNING);
+    }
+    let code = match args.command.as_str() {
+        "open" => cmd_open(&p, &args),
+        "result" => cmd_result(&p, &args),
+        "restart" => v2::restart(&p, &args, &cmd_open),
+        "feedback" => v2::feedback(&p, &args),
+        "report" => v2::report(&p, &args),
+        _ => run(&p, &args),
+    };
+    std::process::exit(code);
+}
+
+fn run(p: &Paths, args: &Args) -> i32 {
+    let is_kit = KIT.contains(&args.command.as_str());
+    let (visible, batch) = editor_processes(p);
+    if visible.is_empty() {
+        if let Some(pid) = batch.first() {
+            eprintln!("only a batch-mode Unity (pid {pid}) runs on this project; that is not allowed. Wait for it to end, then: unity-bridge open");
+        } else {
+            eprintln!("the Unity editor is not running on {}. Start it with: unity-bridge open", p.project);
+        }
+        return EXIT_NOT_RUNNING;
+    }
+    if heartbeat_age(p).is_none() {
+        eprintln!("the editor runs but the bridge never started in it (Assets/Editor/AgentBridge not compiled yet?)");
+        return EXIT_NOT_RUNNING;
+    }
+
+    if matches!(args.command.as_str(), "play" | "refresh" | "run-tests") {
+        v2::restart_if_slow(p, args, &cmd_open);
+    }
+    let fields = if is_kit {
+        v2::kit_fields(args)
+    } else if args.command == "run" {
+        match v2::run_fields(p, args) {
+            Ok(fields) => fields,
+            Err(code) => return code,
+        }
+    } else {
+        build_fields(args)
+    };
+    let wire = if is_kit { "kit" } else { args.command.as_str() };
+    let timeout = args.timeout.filter(|t| *t != 0.0).unwrap_or_else(|| default_timeout(&args.command));
+    // The editor ends a wait or a routine itself a moment before the deadline, so the queue is never left blocked.
+    let client_timeout = if is_kit || args.command == "run" { timeout + 5.0 } else { timeout };
+    match send_with_deadline(p, wire, fields, timeout, client_timeout) {
+        None => EXIT_TIMEOUT,
+        Some(result) => {
+            show(&result, args);
+            if !args.json {
+                let status = str_of(&result, "status");
+                if status != "ok" && status != "blocked" && !matches!(args.command.as_str(), "refresh" | "run-tests") {
+                    v2::log_miss(p, "failed", &format!("{} {} => {}", args.command, args.positional.join(" "), str_of(&result, "message")));
+                    println!("  if the bridge itself was the problem here, say so in one line: unity-bridge feedback \"...\"");
+                }
+                for tip in v2::teach(p, args, &result) {
+                    v2::log_tip(p, &args.command, &tip);
+                    println!("  tip: {tip}");
+                }
+            }
+            exit_code(str_of(&result, "status"))
+        }
+    }
+}
