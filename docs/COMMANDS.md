@@ -57,7 +57,7 @@ The client compiles the snippet outside the editor (about 0.5 s) and the editor 
 - **a routine**: anything with `yield return` runs over many frames. Yield `null` (next tick), `Kit.Seconds(1.5)`, `Kit.Until(() => condition, timeoutSeconds, "what")`, a `Func<bool>`, or another routine such as `Kit.Shot(path)`;
 - **a full file** with `public static class AebSnippet { public static object Run(string arg) ... }` when you need helper methods or types.
 
-`arg` is the optional string after the file. Leading `using` lines are allowed. Already imported: `System`, `System.Linq`, `System.Collections`, `System.Collections.Generic`, `UnityEngine`, `UnityEditor`, `AgentBridge`.
+`arg` is the optional string after the file. Leading `using` lines are allowed. A full `AebSnippet` class is compiled as written, so it needs its own `using` lines; the other forms have these already imported: `System`, `System.Linq`, `System.Collections`, `System.Collections.Generic`, `UnityEngine`, `UnityEditor`, `AgentBridge`.
 
 A snippet references the project's compiled assemblies, so it sees public game code directly. For private members use `Kit.Get`, `Kit.Set` and `Kit.Call`.
 
@@ -116,7 +116,7 @@ Add `AgentBridge/` to your `.gitignore`.
 | Setting | Meaning |
 |---|---|
 | `UNITY_BRIDGE_PROJECT` | The project folder. Otherwise `project` in `~/.config/unity-bridge/config.json`, otherwise the Unity project around the current folder. |
-| `UNITY_BRIDGE_APP` | The `Unity.app` to start and whose compiler to use. Default: the version in `ProjectSettings/ProjectVersion.txt` under `/Applications/Unity/Hub/Editor/`. |
+| `UNITY_BRIDGE_APP` | The `Unity.app` to start and whose compiler to use (on Linux, the `Editor` folder that holds `Unity` and `Data`). Default: the version in `ProjectSettings/ProjectVersion.txt` under `/Applications/Unity/Hub/Editor/` (macOS) or `~/Unity/Hub/Editor/` (Linux). |
 | `UNITY_BRIDGE_CLIENT` | The name this agent shows in `status` (who holds Play, who sent the last command). Default: the Orca terminal or the current folder, plus the parent process id. |
 | `UNITY_BRIDGE_AUTO_RESTART=0` | Never restart a slow editor automatically. |
 | `UNITY_BRIDGE_HOLD_IF_RUNNING=name,name` | Do not start or restart the editor while one of these processes runs (also `holdIfRunning` in the config file). |
@@ -126,4 +126,4 @@ Add `AgentBridge/` to your `.gitignore`.
 - A modal dialog in the editor stops the bridge until a person closes it; the client says the heartbeat is old.
 - Scripts in the project must not change while someone is in Play mode: Unity recompiles and the running game breaks. `run` and the kit commands exist so that this is never needed.
 - Loaded snippets stay in memory until the next domain reload.
-- macOS only so far.
+- macOS, and Linux (tested on Ubuntu with Xvfb and software OpenGL: `open`, `status`, `state`, `run`, `play`, `stop`, `screenshot`, `feedback`, `report`). `restart` on Linux starts the editor from the current shell: if your Unity licence token lives in a keyring session, run it from that session.

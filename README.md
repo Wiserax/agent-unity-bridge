@@ -88,7 +88,7 @@ unity-bridge open      # starts the editor if it is not running
 unity-bridge status
 ```
 
-Requirements: Unity 6, macOS (Windows and Linux are not tested yet), Rust to build the client. The snippet compiler is the one inside your Unity install; nothing else is needed.
+Requirements: Unity 6, macOS or Linux (Linux support is new; Windows is not tested yet), Rust to build the client. On Linux the editor is found in `~/Unity/Hub/Editor/<version>/Editor` (set `UNITY_BRIDGE_APP` to that folder if yours is elsewhere), and it needs a display: on a server start Xvfb and set `DISPLAY` before `unity-bridge open`. The snippet compiler is the one inside your Unity install; nothing else is needed.
 
 ## Give it to your agent
 

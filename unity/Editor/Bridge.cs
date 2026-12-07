@@ -886,7 +886,11 @@ namespace AgentBridge
             var list = new List<CompileMessageData>();
             try
             {
-                string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal), "Library/Logs/Unity/Editor.log");
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.Personal);
+                // macOS keeps the log in ~/Library/Logs/Unity, Linux in ~/.config/unity3d.
+                string path = Application.platform == RuntimePlatform.LinuxEditor
+                    ? Path.Combine(home, ".config/unity3d/Editor.log")
+                    : Path.Combine(home, "Library/Logs/Unity/Editor.log");
                 if (!File.Exists(path))
                 {
                     return list;

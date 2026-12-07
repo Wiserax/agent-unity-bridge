@@ -1,6 +1,6 @@
 //! v2: snippets compiled outside the editor, the kit commands, editor health and restart.
 
-use crate::{editor_processes, heartbeat_age, read_json, send, str_of, truthy, Args, Paths};
+use crate::{editor_processes, heartbeat_age, read_json, scripting_dir, send, str_of, truthy, Args, Paths};
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -76,7 +76,7 @@ fn dlls_in(dir: &Path) -> Vec<PathBuf> {
 /// Everything a snippet may reference: the .NET reference set, Unity's managed DLLs, the project's compiled
 /// scripts, and the plugin DLLs the editor reports as loaded from the project folder.
 fn references(p: &Paths) -> Vec<PathBuf> {
-    let scripting = Path::new(&p.unity_app).join("Contents/Resources/Scripting");
+    let scripting = scripting_dir(&p.unity_app);
     let mut list = vec![scripting.join("NetStandard/ref/2.1.0/netstandard.dll")];
     list.extend(dlls_in(&scripting.join("NetStandard/compat/2.1.0/shims/netfx")));
     list.extend(dlls_in(&scripting.join("Managed/UnityEngine")));
@@ -117,11 +117,11 @@ fn compile_once(p: &Paths, source: &str, dir: &Path) -> Result<Compiled, String>
     if dll.exists() {
         return Ok(Compiled { dll, seconds: 0.0, cached: true });
     }
-    let scripting = Path::new(&p.unity_app).join("Contents/Resources/Scripting");
+    let scripting = scripting_dir(&p.unity_app);
     let dotnet = scripting.join("NetCoreRuntime/dotnet");
     let csc = scripting.join("DotNetSdkRoslyn/csc.dll");
     if !dotnet.exists() || !csc.exists() {
-        return Err(format!("Unity's C# compiler was not found under {} (set UNITY_BRIDGE_APP to the Unity.app of this project)", scripting.display()));
+        return Err(format!("Unity's C# compiler was not found under {} (set UNITY_BRIDGE_APP to the Unity.app of this project; on Linux, the Editor folder that holds Unity and Data)", scripting.display()));
     }
     let source_file = dir.join(format!("aeb_{hash:016x}.cs"));
     let rsp_file = dir.join(format!("aeb_{hash:016x}.rsp"));

@@ -54,7 +54,12 @@ impl Paths {
                 .ok()
                 .and_then(|text| text.lines().find_map(|l| l.strip_prefix("m_EditorVersion:").map(|v| v.trim().to_string())))
                 .unwrap_or_default();
-            format!("/Applications/Unity/Hub/Editor/{version}/Unity.app")
+            if cfg!(target_os = "macos") {
+                format!("/Applications/Unity/Hub/Editor/{version}/Unity.app")
+            } else {
+                // Linux (Unity Hub layout): the folder that holds the `Unity` binary and `Data`.
+                format!("{}/Unity/Hub/Editor/{version}/Editor", env("HOME").unwrap_or_default())
+            }
         });
         let hold_if_running = env("UNITY_BRIDGE_HOLD_IF_RUNNING")
             .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
@@ -144,6 +149,21 @@ fn heartbeat_age(p: &Paths) -> Option<f64> {
     Some(SystemTime::now().duration_since(modified).map(|d| d.as_secs_f64()).unwrap_or(0.0))
 }
 
+/// Where Unity keeps its managed DLLs and C# compiler: inside Unity.app on macOS, in `Data` next to the binary on Linux.
+pub fn scripting_dir(unity_app: &str) -> PathBuf {
+    let mac = Path::new(unity_app).join("Contents/Resources/Scripting");
+    if mac.exists() || cfg!(target_os = "macos") { mac } else { Path::new(unity_app).join("Data") }
+}
+
+/// True when a `ps` line (pid, then the command) is a Unity editor process.
+fn is_editor_line(line: &str) -> bool {
+    if line.contains("Unity.app/Contents/MacOS/Unity") {
+        return true;
+    }
+    // Linux: the program itself is .../Editor/Unity (not a helper such as UnityShaderCompiler or UnityPackageManager).
+    line.split_whitespace().nth(1).map(|program| program.ends_with("/Editor/Unity")).unwrap_or(false)
+}
+
 /// (visible editors, batch-mode Unitys) on this project, as pids.
 fn editor_processes(p: &Paths) -> (Vec<i64>, Vec<i64>) {
     let out = Command::new("ps").args(["-axww", "-o", "pid=,command="]).output();
@@ -155,7 +175,7 @@ fn editor_processes(p: &Paths) -> (Vec<i64>, Vec<i64>) {
     let (mut visible, mut batch) = (Vec::new(), Vec::new());
     for line in text.lines() {
         let line = line.trim();
-        if !line.contains("Unity.app/Contents/MacOS/Unity") {
+        if !is_editor_line(line) {
             continue;
         }
         let (pid, command) = line.split_once(' ').unwrap_or((line, ""));
@@ -175,6 +195,9 @@ fn editor_processes(p: &Paths) -> (Vec<i64>, Vec<i64>) {
 
 /// Text of a macOS permission dialog about Unity (read only, never clicked), or None.
 fn system_dialog_text() -> Option<String> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
     let mut child = Command::new("osascript")
         .args(["-e", "tell application \"System Events\" to get value of static texts of windows of process \"UserNotificationCenter\""])
         .stdout(std::process::Stdio::piped())
@@ -844,6 +867,33 @@ fn default_timeout(command: &str) -> f64 {
 // Commands
 // =====================================================================================================================
 
+/// Start the editor without waiting for it. macOS: `open` in the background. Linux: the binary itself, detached
+/// from this process, with its output in <project>/AgentBridge/editor-stdout.log (Unity needs a display: on a
+/// server run Xvfb and set DISPLAY).
+fn start_editor(p: &Paths) -> bool {
+    if cfg!(target_os = "macos") {
+        return Command::new("open").args(["-g", "-na", &p.unity_app, "--args", "-projectPath", &p.project]).status()
+            .map(|s| s.success()).unwrap_or(false);
+    }
+    let has_display = ["DISPLAY", "WAYLAND_DISPLAY"].iter().any(|k| std::env::var(k).map(|v| !v.is_empty()).unwrap_or(false));
+    if !has_display {
+        eprintln!("no DISPLAY: the Unity editor needs one (on a server: start Xvfb, e.g. `Xvfb :99 -screen 0 1920x1080x24 &`, and set DISPLAY=:99)");
+        return false;
+    }
+    let binary = Path::new(&p.unity_app).join("Unity");
+    let log_dir = Path::new(&p.project).join("AgentBridge");
+    let _ = fs::create_dir_all(&log_dir);
+    let log = fs::File::create(log_dir.join("editor-stdout.log")).ok();
+    let (out, err) = match log.and_then(|f| f.try_clone().ok().map(|g| (f, g))) {
+        Some((a, b)) => (std::process::Stdio::from(a), std::process::Stdio::from(b)),
+        None => (std::process::Stdio::null(), std::process::Stdio::null()),
+    };
+    // setsid: the editor must outlive this command and the terminal it ran in.
+    Command::new("setsid").arg(&binary).args(["-projectPath", &p.project])
+        .stdin(std::process::Stdio::null()).stdout(out).stderr(err)
+        .spawn().is_ok()
+}
+
 fn cmd_open(p: &Paths, args: &Args) -> i32 {
     let timeout = args.timeout.unwrap_or(900.0);
     let (visible, batch) = editor_processes(p);
@@ -859,8 +909,7 @@ fn cmd_open(p: &Paths, args: &Args) -> i32 {
             return 5;
         }
         println!("starting the Unity editor on {} (visible, in the background)", p.project);
-        let started = Command::new("open").args(["-g", "-na", &p.unity_app, "--args", "-projectPath", &p.project]).status();
-        if !started.map(|s| s.success()).unwrap_or(false) {
+        if !start_editor(p) {
             eprintln!("could not start {}", p.unity_app);
             return 2;
         }
