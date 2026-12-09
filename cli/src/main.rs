@@ -610,6 +610,15 @@ struct Args {
     full: bool,
     clear: bool,
     mark: Option<String>,
+    // screenshot from a camera, the Scene view or angles
+    camera: Option<String>,
+    scene_view: bool,
+    angles: Option<String>,
+    target: Option<String>,
+    size: Option<String>,
+    sheet: bool,
+    isolate: bool,
+    simulate: Option<f64>,
 }
 
 const KIT: &[&str] = &["state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait"];
@@ -619,7 +628,7 @@ const COMMANDS: &[&str] = &["open", "status", "refresh", "run-tests", "execute",
     "console"];
 
 /// Commands whose answer is text in returnValue, printed line by line.
-const TEXT_COMMANDS: &[&str] = &["run", "kit", "console"];
+const TEXT_COMMANDS: &[&str] = &["run", "kit", "console", "screenshot"];
 
 /// (flag, takes a value) allowed for each command; --timeout, --json, --verbose are common to all.
 fn options_for(command: &str) -> Vec<(&'static str, bool)> {
@@ -639,6 +648,8 @@ fn options_for(command: &str) -> Vec<(&'static str, bool)> {
         "report" => list.push(("--days", true)),
         "console" => list.extend([("--type", true), ("--tail", true), ("--count", true), ("--since", true), ("--grep", true),
             ("--full", false), ("--clear", false), ("--mark", true)]),
+        "screenshot" => list.extend([("--camera", true), ("--scene-view", false), ("--angles", true), ("--target", true), ("--size", true),
+            ("--sheet", false), ("--isolate", false), ("--simulate", true)]),
         _ => {}
     }
     list
@@ -662,6 +673,9 @@ fn print_help() {
     println!("  play [--scene S] [--hide-debug-console]            enter Play mode (muted, runs in the background)");
     println!("  stop                               leave Play mode");
     println!("  screenshot PATH                    Game view to a PNG");
+    println!("  screenshot PATH --camera NAME | --scene-view       render a camera or the Scene view, no Play mode needed [--size WxH]");
+    println!("  screenshot PATH --angles front,side,top,iso|all [--target OBJECT|Assets/X.prefab] [--isolate] [--sheet] [--simulate S]");
+    println!("                                     around an object or the scene: PATH_front.png ...; --sheet adds one labelled contact sheet");
     println!("  game-view-size WxH                 Game view rendering resolution, e.g. 1080x2316");
     println!("  open-scene SCENE                   open a scene in the editor");
     println!("  result ID                          print the result of an earlier command by id");
@@ -785,6 +799,14 @@ fn parse_args() -> Args {
             "--full" => args.full = true,
             "--clear" => args.clear = true,
             "--mark" => args.mark = Some(value),
+            "--camera" => args.camera = Some(value),
+            "--scene-view" => args.scene_view = true,
+            "--angles" => args.angles = Some(value),
+            "--target" => args.target = Some(value),
+            "--size" => args.size = Some(value),
+            "--sheet" => args.sheet = true,
+            "--isolate" => args.isolate = true,
+            "--simulate" => args.simulate = Some(number(&value)),
             "--help" => {
                 print_help();
                 std::process::exit(0);
@@ -817,6 +839,14 @@ fn parse_args() -> Args {
         usage_error(&format!("argument mode: invalid choice: '{}' (choose from EditMode, PlayMode)", args.positional[0]));
     }
     args
+}
+
+/// "960x540" to (960, 540); None when it does not look like a size.
+fn parse_size(text: &str) -> Option<(i64, i64)> {
+    let size = text.trim().to_lowercase();
+    let (w, h) = size.split_once('x')?;
+    let (w, h) = (w.trim().parse::<i64>().ok()?, h.trim().parse::<i64>().ok()?);
+    if w > 0 && h > 0 { Some((w, h)) } else { None }
 }
 
 fn opt(v: &Option<String>) -> Value {
@@ -860,11 +890,29 @@ fn build_fields(args: &Args) -> Map<String, Value> {
         "screenshot" => {
             f.insert("path".into(), json!(abspath(&args.positional[0])));
             f.insert("force".into(), json!(args.force));
+            f.insert("camera".into(), opt(&args.camera));
+            f.insert("angles".into(), opt(&args.angles));
+            f.insert("target".into(), opt(&args.target));
+            if args.scene_view {
+                f.insert("sceneView".into(), json!(true));
+            }
+            if args.sheet {
+                f.insert("sheet".into(), json!(true));
+            }
+            if args.isolate {
+                f.insert("isolate".into(), json!(true));
+            }
+            if let Some(seconds) = args.simulate {
+                f.insert("simulate".into(), json!(seconds));
+            }
+            if let Some(size) = &args.size {
+                let (w, h) = parse_size(size).unwrap_or_else(|| usage_error("argument --size: size must look like 960x540"));
+                f.insert("width".into(), json!(w));
+                f.insert("height".into(), json!(h));
+            }
         }
         "game-view-size" => {
-            let size = args.positional[0].to_lowercase();
-            let parsed = size.split_once('x').and_then(|(w, h)| Some((w.parse::<i64>().ok()?, h.parse::<i64>().ok()?)));
-            let (w, h) = parsed.unwrap_or_else(|| usage_error("argument size: size must look like 1080x2316"));
+            let (w, h) = parse_size(&args.positional[0]).unwrap_or_else(|| usage_error("argument size: size must look like 1080x2316"));
             f.insert("width".into(), json!(w));
             f.insert("height".into(), json!(h));
             f.insert("force".into(), json!(args.force));

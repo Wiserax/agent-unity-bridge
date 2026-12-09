@@ -479,7 +479,8 @@ or a `unity-bridge run` snippet with `yield return Kit.Until(() => condition, S,
         }
     }
 
-    if command == "screenshot" && repeats(p, "screenshot", 90) == 3 {
+    let game_view_shot = args.camera.is_none() && !args.scene_view && args.angles.is_none() && args.target.is_none();
+    if command == "screenshot" && game_view_shot && repeats(p, "screenshot", 90) == 3 {
         tips.push("3 screenshots in 90 s. To find out where the game is use `unity-bridge state` (text, 0.2 s) or `unity-bridge dump NAME`; \
 to wait for a moment use `unity-bridge wait ...`. A screenshot is proof, taken once when the state is already known.".to_string());
     }

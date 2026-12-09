@@ -660,6 +660,7 @@ namespace AgentBridge
                 tests = state.tests ?? new TestSummary(),
                 returnValue = state.returnValue,
                 exception = state.exception,
+                files = state.files ?? new List<string>(),
                 console = state.console ?? new List<ConsoleEntryData>(),
                 notes = state.notes ?? new List<string>(),
                 logs = state.logs ?? new List<string>(),

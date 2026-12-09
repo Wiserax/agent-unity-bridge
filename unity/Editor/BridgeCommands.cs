@@ -572,6 +572,14 @@ namespace AgentBridge
                 return;
             }
 
+            BridgeRequest r = s.request;
+            if (!string.IsNullOrEmpty(r.camera) || r.sceneView || !string.IsNullOrEmpty(r.angles) || !string.IsNullOrEmpty(r.target) || r.isolate)
+            {
+                // A camera rendered straight into a texture: no Game view, no Play mode needed.
+                BridgeShots.Run(s);
+                return;
+            }
+
             string path = Path.GetFullPath(Path.IsPathRooted(s.request.path) ? s.request.path : Path.Combine(Bridge.ProjectRoot, s.request.path));
             s.request.path = path;
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? Bridge.ProjectRoot);

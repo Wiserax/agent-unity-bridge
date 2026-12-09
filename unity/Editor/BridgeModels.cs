@@ -43,6 +43,15 @@ namespace AgentBridge
         public bool full;
         public bool clear;
         public string mark;
+
+        // screenshot from a camera, the Scene view or several angles
+        public string camera;
+        public bool sceneView;
+        public string angles;
+        public string target;
+        public bool sheet;
+        public bool isolate;
+        public float simulate;
     }
 
     /// <summary>One group of equal console entries, as the console command reports it.</summary>
@@ -163,6 +172,7 @@ namespace AgentBridge
         public string path;
         public int width;
         public int height;
+        public List<string> files = new List<string>();
         public List<ConsoleEntryData> console = new List<ConsoleEntryData>();
         public List<string> notes = new List<string>();
         public List<string> logs = new List<string>();
@@ -201,6 +211,7 @@ namespace AgentBridge
         public int exceptionLogs;
         public int errorLogs;
         public long lastFileSize = -1;
+        public List<string> files = new List<string>();
         public List<ConsoleEntryData> console = new List<ConsoleEntryData>();
         public List<string> notes = new List<string>();
         public List<string> logs = new List<string>();
