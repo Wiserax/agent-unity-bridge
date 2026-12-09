@@ -566,6 +566,80 @@ namespace AgentBridge
             throw new TimeoutException("the Game view did not produce " + path + " within 8 s");
         }
 
+        /// <summary>
+        /// Renders without Play mode and without the Game view. <c>Kit.SceneShot(path)</c>: the main camera;
+        /// <c>Kit.SceneShot(path, angles: "front,side,top,iso", target: "Hero", sheet: true)</c>: around an object
+        /// (a prefab path renders it alone). Returns the PNG paths; throws if an image is empty.
+        /// </summary>
+        public static List<string> SceneShot(string path, string angles = null, string target = null, string camera = null,
+            bool sceneView = false, int width = 0, int height = 0, bool sheet = false, bool isolate = false, float simulate = 0f)
+        {
+            var notes = new List<string>();
+            List<BridgeShots.Shot> shots = BridgeShots.Capture(new BridgeShots.Options
+            {
+                Path = path, Angles = angles, Target = target, Camera = camera, SceneView = sceneView,
+                Width = width, Height = height, Sheet = sheet, Isolate = isolate, Simulate = simulate,
+            }, notes);
+            foreach (BridgeShots.Shot shot in shots)
+            {
+                Log($"shot {shot.Label}: {shot.Path} ({shot.Stats})");
+            }
+
+            BridgeShots.Shot empty = shots.FirstOrDefault(x => x.Problem != null);
+            if (empty != null)
+            {
+                throw new InvalidOperationException($"{empty.Path} looks empty: {empty.Problem}");
+            }
+
+            return shots.Select(x => x.Path).ToList();
+        }
+
+        // =============================================================================================================
+        // Console and serialized edits (the same as the console, get and set commands)
+        // =============================================================================================================
+
+        /// <summary>The Console window as compact text: <c>Kit.Console("error,warning", 20)</c>; since: a marker, HH:MM or 5m.</summary>
+        public static string Console(string types = null, int tail = 30, string since = null, string grep = null, bool full = false)
+        {
+            return BridgeConsole.Text(types, tail, since, grep, full);
+        }
+
+        /// <summary>A serialized field as the Inspector has it: <c>Kit.GetField(rigidbody, "mass")</c>.</summary>
+        public static string GetField(UnityEngine.Object target, string field)
+        {
+            return BridgeEdit.GetField(target, field);
+        }
+
+        /// <summary>Sets a serialized field from text, with Undo and the dirty flag: <c>Kit.SetField(light, "m_Color", "#ffcc00")</c>.</summary>
+        public static string SetField(UnityEngine.Object target, string field, string value)
+        {
+            return BridgeEdit.SetField(target, field, value);
+        }
+
+        /// <summary>
+        /// Opens a prefab asset, lets the code change it, saves it and unloads it, even when the code throws (then
+        /// nothing is saved). <c>Kit.EditPrefab("Assets/Prefabs/Hero.prefab", root => root.AddComponent&lt;Rigidbody&gt;());</c>
+        /// </summary>
+        public static string EditPrefab(string assetPath, Action<GameObject> edit)
+        {
+            GameObject root = PrefabUtility.LoadPrefabContents(assetPath);
+            try
+            {
+                edit(root);
+                PrefabUtility.SaveAsPrefabAsset(root, assetPath, out bool saved);
+                if (!saved)
+                {
+                    throw new InvalidOperationException("Unity could not save " + assetPath);
+                }
+
+                return "saved " + assetPath;
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         // =============================================================================================================
         // Reflection: reach anything in the game without a driver script
         // =============================================================================================================

@@ -11,7 +11,8 @@ Exit codes: 0 ok, 1 failed (compile errors, failed tests, an exception, a wait t
 
 | Command | What it does | Typical time |
 |---|---|---|
-| `status` | Bridge label, compiling, playing (by a human, or which agent started it and when, marked `= YOU` when it is yours), mute, queue, the last command and who sent it, scenes, Game view size, health, current compile errors. Answers at once, even while another command runs. | 0.2 s |
+| `status` | Bridge label, compiling, playing (by a human, or which agent started it and when, marked `= YOU` when it is yours), mute, queue, the last command and who sent it, scenes, Game view size, health, current compile errors, and how many errors and warnings the Console holds. Answers at once, even while another command runs. | 0.2 s |
+| `console [options]` | The editor's Console as compact text (see below). Answers at once like `status`, also while another command runs and right after a failed compile. | 0.05 s |
 | `open` | Starts the editor visibly if it is not running and waits for the bridge. Never batch mode. | 1 s if open |
 | `restart [--if-slow] [--force]` | Closes the editor and starts a fresh one. Refused while a command runs, the queue is not empty, Play mode is on or a scene is unsaved, unless `--force`. | about 35 s |
 | `refresh` | Imports changed files, waits for the compiler, lists every error as `file(line,col): message`. | 2.5 s with nothing changed |
@@ -26,6 +27,78 @@ Exit codes: 0 ok, 1 failed (compile errors, failed tests, an exception, a wait t
 | `play --fast` | Enters without a domain reload (about 1 s). Static fields keep their values from the last session, so many games break on the second entry. Try it on your project before relying on it, and never use it for a final verification. |
 | `stop` | Leaves Play mode and restores the mute state. |
 | `screenshot PATH` | The Game view as a PNG. |
+| `screenshot PATH --camera NAME` | Renders that camera (`main` for the MainCamera) straight into a PNG: no Play mode, no Game view repaint. `--size WxH` (default 1280x720). |
+| `screenshot PATH --scene-view` | What the Scene view camera sees, at `--size WxH`. |
+| `screenshot PATH --angles LIST [--target OBJECT] [--isolate] [--sheet] [--simulate S]` | Several views around an object or the open scenes (see below). |
+
+## Scene captures without Play mode
+
+`screenshot` with `--camera`, `--scene-view`, `--angles` or `--target` renders a camera into a texture. It needs no Play mode and no GPU: it works on software OpenGL under Xvfb. Every image is checked, and the line for each file gives its brightness, contrast and how much of it differs from the corner pixel; an image that is all black or one flat color fails the command (exit 1), so an agent never reports an empty picture as proof.
+
+```
+unity-bridge screenshot /abs/hero.png --target Assets/Prefabs/Hero.prefab --angles front,side,top,iso --sheet
+  front: /abs/hero_front.png (640x640, brightness 85, contrast 13.5, 12% differs from the corner)
+  ...
+  sheet: /abs/hero_sheet.png (1292x1356, ...)
+```
+
+- `--angles`: `front`, `back`, `left`, `right` (`side` = right), `top`, `bottom`, `iso` (45 degrees round, 30 up), `all` (front, back, left, right, top, iso), or `AZIMUTH/ELEVATION` in degrees (`30/20`). One angle writes PATH itself; several write `PATH_front.png` and so on.
+- `--target`: a scene object (name or path end, as `tap`) or a prefab or model path. The camera frames its renderers. Front is the side the object faces (its +Z). Without a target the views frame every renderer of the open scenes, front seen from -Z like a default camera.
+- `--isolate`: render a copy of the target alone in a preview scene, with neutral light and background. A prefab path is always isolated. The open scene is never changed.
+- `--sheet`: also one labelled contact sheet, `PATH_sheet.png`.
+- `--simulate S`: simulate the target's particle systems S seconds first (to judge VFX without Play mode); the view frames the live particles.
+- `--size WxH`: each view, default 640x640.
+- In context (not isolated) the camera copies the main camera (clear color, culling mask, the render pipeline's camera data), so the scene looks as in the game.
+- A flat target (a ground plane, a sprite) seen from front or the sides is edge-on and fails as "one flat color"; use `top` or `iso`.
+
+## Console
+
+```
+unity-bridge console [--type error,warning,log|all] [--tail N] [--since MARK|HH:MM|5m] [--grep TEXT] [--full] [--clear]
+unity-bridge console --mark NAME
+```
+
+Reads what the editor's Console window holds since its last clear (compile errors included), with the Console's own collapse, level and search toggles switched off while reading. Equal entries are counted once (`x12`) and listed by their last time, oldest first; each shows its first lines and one stack frame, the first one in game or plugin code. The bridge's own lines are left out.
+
+```
+console: ok in 0.0 s: 6 error(s), 1 warning(s), 1 log(s) since marker before-test; showing 3 of 3 distinct (7 entries: errors and warnings)
+  [error x5 19:22:04] enemy spawn failed: slot 3
+      at Game.Spawner:Spawn (Assets/Scripts/Spawner.cs:42)
+  [exception 19:22:04] NullReferenceException: Object reference not set to an instance of an object
+      at Game.Hero:Update (Assets/Scripts/Hero.cs:17)
+  [compile 19:22:45] Assets/Scripts/Broken.cs(1,55): error CS1002: ; expected
+```
+
+| Option | Meaning |
+|---|---|
+| `--type` | `error` (compile errors, exceptions, errors and asserts), `warning`, `log`, `exception`, `assert`, `compile`, `all`; join with commas. Default `error,warning`. |
+| `--tail N` (`--count N`) | The last N distinct entries, default 30. |
+| `--since` | After a marker made with `console --mark NAME`, after a clock time (`14:05`, `14:05:30`, today), or for an age (`90s`, `5m`, `2h`). |
+| `--grep TEXT` | Only entries whose text or file contains TEXT (case ignored). |
+| `--full` | The whole message and stack trace of each entry. |
+| `--clear` | Clears the Console after reading (compile errors stay while they are real). |
+| `--mark NAME` | Puts a marker line in the Console and returns; the cheap way to see only what one step logged. |
+
+`--json` gives every entry with type, message, location, file, line, count and time.
+
+## Edit what the Inspector shows
+
+```
+unity-bridge get OBJECT [Component[.field]] [--depth N]
+unity-bridge set OBJECT Component.field VALUE [--save]
+unity-bridge add-component OBJECT TYPE [--save]
+unity-bridge remove-component OBJECT TYPE [--save]
+```
+
+They read and write serialized fields through `SerializedObject`, as the Inspector does, so a change gets Undo, prefab-instance overrides and the dirty flag like a person's edit.
+
+- **OBJECT**: a scene object by name or path end (as `tap`; `NAME#N` picks the Nth of several equal ones, in hierarchy order), `Assets/X.prefab` or `Assets/X.prefab:Child/Path` for an object inside a prefab asset, or any other asset path (`Assets/Data/Hero.asset`, a ScriptableObject; `Assets/X.asset:SubName` for a sub-asset). A setter refuses an ambiguous name and lists the matches.
+- **Field**: `Component.field.sub`. The component is its type name (a base type works too: `Collider`; `Rigidbody#1` for the second). Field names are forgiving: `mass` finds `m_Mass`, `fieldOfView` finds `field of view`, `position` and `rotation` on a Transform are the local ones, `list[2]` is `list.Array.data[2]`, `list.size` the length. For an asset the field comes first (`hp`, or `HeroConfig.hp`). A wrong name lists the fields there are.
+- **VALUE**: numbers, `true`/`false`, text, enum names (or numbers), `x,y,z` vectors, `#RRGGBB[AA]` or `r,g,b[,a]` colors, `x,y,z` Euler degrees for a rotation, layer names for a mask, `null`, an asset path for a reference (`Assets/M.mat`, `Assets/A.png:SpriteName`), or an object in the same scene or prefab. A struct or list as a whole is refused with the names of its parts.
+- **Saving**: prefab and asset edits are saved at once (the prefab is opened, changed, saved and closed). A scene edit stays unsaved unless `--save`; `--save` refuses a scene that had unsaved changes before (maybe a person's work) unless `--force`. Discard unsaved scene edits with `open-scene PATH --force` (or Undo). In Play mode a scene edit lives until Play ends.
+- `get OBJECT` lists the components and children; `get OBJECT Component` every visible field with its type and value; `get OBJECT Component.field` one field with its parts.
+- Anything bigger (create objects, wire many fields, instantiate prefabs) is one `run` snippet; `Kit.SetField`, `Kit.GetField` and `Kit.EditPrefab` give snippets the same behaviour.
+- Reverting a saved scene file outside the editor (git) while that scene is open makes Unity ask "reload the scene?" in a dialog that blocks the bridge until someone answers; open another scene first.
 
 ## Look and act without a script in the project
 
@@ -74,6 +147,10 @@ A domain reload ends a running routine (the result says `interrupted`). Enter Pl
 | `Kit.State()`, `Kit.Dump(root, depth)` | The same text as the `state` and `dump` commands. |
 | `Kit.Until(cond, timeout, what)`, `Kit.Seconds(s)`, `Kit.Condition("active:X")` | Waiting. |
 | `Kit.TimeScale(x)`, `Kit.Shot(path)` | Time and capture. |
+| `Kit.SceneShot(path, angles:, target:, camera:, sceneView:, width:, height:, sheet:, isolate:, simulate:)` | The same captures as `screenshot --camera/--angles`, without yield; returns the PNG paths, throws on an empty image. |
+| `Kit.Console(types, tail, since, grep, full)` | The `console` text. |
+| `Kit.GetField(obj, "field")`, `Kit.SetField(obj, "field", "value")` | Serialized fields as `get` and `set` see them, with Undo and the dirty flag. |
+| `Kit.EditPrefab("Assets/X.prefab", root => ...)` | Opens a prefab asset, runs the code, saves and closes it (closes without saving if the code throws). |
 | `Kit.TypeOf(name)`, `Kit.Object(typeName)` | A type by full or short name; the first live object of a type. |
 | `Kit.Call("Type.Method", args)`, `Kit.Call(obj, "Method", args)` | Call any method, any visibility. |
 | `Kit.Get(obj, "member")`, `Kit.Set(obj, "member", value)` | Read and write any field or property; pass a `Type` for statics. |
@@ -126,4 +203,6 @@ Add `AgentBridge/` to your `.gitignore`.
 - A modal dialog in the editor stops the bridge until a person closes it; the client says the heartbeat is old.
 - Scripts in the project must not change while someone is in Play mode: Unity recompiles and the running game breaks. `run` and the kit commands exist so that this is never needed.
 - Loaded snippets stay in memory until the next domain reload.
-- macOS, and Linux (tested on Ubuntu with Xvfb and software OpenGL: `open`, `status`, `state`, `run`, `play`, `stop`, `screenshot`, `feedback`, `report`). `restart` on Linux starts the editor from the current shell: if your Unity licence token lives in a keyring session, run it from that session.
+- macOS, and Linux (tested on Ubuntu with Xvfb and software OpenGL: `open`, `status`, `state`, `run`, `play`, `stop`, `screenshot` with every source, `console`, `get`, `set`, `add-component`, `remove-component`, `feedback`, `report`).
+- `screenshot --camera/--angles` renders cameras, not the UI: a Screen Space Overlay canvas is not in those images (the Game view screenshot has it).
+- The Console is read through Unity's internal `LogEntries` API; a future Unity version may change it (the command then says so). `restart` on Linux starts the editor from the current shell: if your Unity licence token lives in a keyring session, run it from that session.

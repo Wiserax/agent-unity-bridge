@@ -24,7 +24,7 @@ namespace AgentBridge
     [InitializeOnLoad]
     internal static class Bridge
     {
-        public const string Version = "2.0";
+        public const string Version = "2.1";
 
         private const string SessionKey = "AgentBridge.Session";
         private const string BridgePlayKey = "AgentBridge.BridgePlay";

@@ -1152,3 +1152,60 @@ fn run(p: &Paths, args: &Args) -> i32 {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_parse() {
+        assert_eq!(parse_size("960x540"), Some((960, 540)));
+        assert_eq!(parse_size(" 1080X2316 "), Some((1080, 2316)));
+        assert_eq!(parse_size("960"), None);
+        assert_eq!(parse_size("0x10"), None);
+        assert_eq!(parse_size("ax10"), None);
+    }
+
+    #[test]
+    fn new_commands_are_known_and_take_their_flags() {
+        for command in ["console", "get", "set", "add-component", "remove-component"] {
+            assert!(COMMANDS.contains(&command), "{command} missing from COMMANDS");
+        }
+        let flags = |command: &str| options_for(command).into_iter().map(|(flag, _)| flag).collect::<Vec<_>>();
+        for flag in ["--type", "--tail", "--count", "--since", "--grep", "--full", "--clear", "--mark"] {
+            assert!(flags("console").contains(&flag), "console lacks {flag}");
+        }
+        for flag in ["--camera", "--scene-view", "--angles", "--target", "--size", "--sheet", "--isolate", "--simulate"] {
+            assert!(flags("screenshot").contains(&flag), "screenshot lacks {flag}");
+        }
+        assert!(flags("set").contains(&"--save"));
+        assert!(!flags("get").contains(&"--save"));
+    }
+
+    #[test]
+    fn edit_fields_carry_object_field_value() {
+        let mut args = Args::default();
+        args.command = "set".to_string();
+        args.positional = vec!["Hero".into(), "Rigidbody.mass".into(), "5".into()];
+        args.save = true;
+        let f = build_fields(&args);
+        assert_eq!(f["arg"], json!("Hero"));
+        assert_eq!(f["field"], json!("Rigidbody.mass"));
+        assert_eq!(f["value"], json!("5"));
+        assert_eq!(f["save"], json!(true));
+    }
+
+    #[test]
+    fn screenshot_fields_only_name_what_was_asked() {
+        let mut args = Args::default();
+        args.command = "screenshot".to_string();
+        args.positional = vec!["/tmp/x.png".into()];
+        args.angles = Some("front,iso".into());
+        args.size = Some("400x300".into());
+        args.sheet = true;
+        let f = build_fields(&args);
+        assert_eq!(f["angles"], json!("front,iso"));
+        assert_eq!((f["width"].clone(), f["height"].clone()), (json!(400), json!(300)));
+        assert_eq!(f["sheet"], json!(true));
+        assert!(f.get("sceneView").is_none());
+    }
+}

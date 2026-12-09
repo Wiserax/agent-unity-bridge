@@ -658,6 +658,7 @@ pub const REMINDER: &str = "Unity work here goes through `unity-bridge` (Agent-U
 or `unity-bridge run FILE.cs [arg]`: C# compiled outside the editor in 0.5 s, run inside the game, also in Play mode, no compile, no domain reload. \
 One `run` with `yield return Kit.Until(() => condition, seconds, \"what\");` does a whole check in one call.\n\
 - A screenshot is proof, taken once when the state is known; never a way to find out where the game is.\n\
+- What went wrong (compile errors, exceptions, warnings): `unity-bridge console`, not the Editor.log.\n\
 - Do not change scripts in a project whose editor is in Play mode (`unity-bridge status` first).\n\
 - When the bridge was slow, wrong or missing something: `unity-bridge feedback \"what happened\"`.";
 

@@ -20,6 +20,9 @@ agent  ->  unity-bridge (Rust, one small binary)  ->  command file  ->  the open
 | Compile and list errors | `unity-bridge refresh` | Unity's own compile time |
 | Run tests | `unity-bridge run-tests EditMode --filter Shop` | |
 | Play, stop, capture | `play`, `stop`, `screenshot out.png` | |
+| Read the Console | `unity-bridge console --since 5m` | errors and warnings, repeats counted once, one stack frame each; works right after a failed compile |
+| See the scene without Play mode | `unity-bridge screenshot hero.png --target Assets/Prefabs/Hero.prefab --angles front,side,top,iso --sheet` | renders cameras into PNGs, also on a server with no GPU; empty images fail |
+| Change what the Inspector shows | `unity-bridge set Hero Rigidbody.mass 5`, `get`, `add-component`, `remove-component` | Undo and prefab overrides like a person's edit; prefabs and assets are saved |
 | Cure a slow editor | `unity-bridge restart` | about 35 s for a fresh editor |
 
 All commands are in [docs/COMMANDS.md](docs/COMMANDS.md).
@@ -124,6 +127,6 @@ Instructions get lost: a new session, a compacted context, a worker started in a
 
 ## Status
 
-Version 2.0. Made by one studio for its own mobile game and used there daily by many agents on two editors. The command line was rewritten from Python to Rust, and `run`, the kit commands, health and restart are new in 2.0. Expect rough edges outside our setup, and tell us about them in the issues.
+Version 2.1 (2.1 added `console`, camera and multi-angle captures, and the Inspector edits). Made by one studio for its own mobile game and used there daily by many agents on two editors. The command line was rewritten from Python to Rust, and `run`, the kit commands, health and restart are new in 2.0. Expect rough edges outside our setup, and tell us about them in the issues.
 
 MIT licence.
