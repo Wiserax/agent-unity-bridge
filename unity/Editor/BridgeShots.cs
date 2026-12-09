@@ -395,13 +395,7 @@ namespace AgentBridge
                 return asset;
             }
 
-            GameObject found = Kit.Find(target);
-            if (found == null)
-            {
-                throw new ArgumentException($"no object '{target}' in the open scenes (a prefab asset needs its path: Assets/.../X.prefab)");
-            }
-
-            return found;
+            return BridgeEdit.SceneObject(target, new List<string>());
         }
 
         /// <summary>

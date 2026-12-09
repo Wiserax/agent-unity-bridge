@@ -619,16 +619,18 @@ struct Args {
     sheet: bool,
     isolate: bool,
     simulate: Option<f64>,
+    // set, add-component, remove-component
+    save: bool,
 }
 
 const KIT: &[&str] = &["state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait"];
 
 const COMMANDS: &[&str] = &["open", "status", "refresh", "run-tests", "execute", "play", "stop", "screenshot", "game-view-size", "open-scene", "result",
     "run", "state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait", "restart", "feedback", "report", "hook",
-    "console"];
+    "console", "get", "set", "add-component", "remove-component"];
 
 /// Commands whose answer is text in returnValue, printed line by line.
-const TEXT_COMMANDS: &[&str] = &["run", "kit", "console", "screenshot"];
+const TEXT_COMMANDS: &[&str] = &["run", "kit", "console", "get", "set", "add-component", "remove-component", "screenshot"];
 
 /// (flag, takes a value) allowed for each command; --timeout, --json, --verbose are common to all.
 fn options_for(command: &str) -> Vec<(&'static str, bool)> {
@@ -650,6 +652,8 @@ fn options_for(command: &str) -> Vec<(&'static str, bool)> {
             ("--full", false), ("--clear", false), ("--mark", true)]),
         "screenshot" => list.extend([("--camera", true), ("--scene-view", false), ("--angles", true), ("--target", true), ("--size", true),
             ("--sheet", false), ("--isolate", false), ("--simulate", true)]),
+        "get" => list.push(("--depth", true)),
+        "set" | "add-component" | "remove-component" => list.push(("--save", false)),
         _ => {}
     }
     list
@@ -693,6 +697,11 @@ fn print_help() {
     println!("  console --mark NAME                put a marker in the Console; later: console --since NAME");
     println!("  restart [--if-slow] [--force]      close the editor and start a fresh one (cures slow domain reloads)");
     println!("  play --fast                        enter Play mode without a domain reload (not for final verification)");
+    println!("\nedit what the Inspector shows (Undo, prefab overrides; prefab and asset edits are saved, a scene only with --save):");
+    println!("  get OBJECT [Component[.field]]     an object's components, a component's fields, or one field (--depth N)");
+    println!("  set OBJECT Component.field VALUE   e.g. set Hero Rigidbody.mass 5; set Assets/Data/X.asset hp 10 [--save]");
+    println!("  add-component OBJECT TYPE | remove-component OBJECT TYPE   [--save]");
+    println!("                                     OBJECT: scene name or path end, Assets/X.prefab[:Child/Path], or an asset path");
     println!("\nmake the bridge better:");
     println!("  feedback \"text\"                    one line on what was slow, missing, wrong or confusing in the bridge");
     println!("  report [--days N]                  where the editor time went, cheap-command share, habits caught, feedback");
@@ -807,6 +816,7 @@ fn parse_args() -> Args {
             "--sheet" => args.sheet = true,
             "--isolate" => args.isolate = true,
             "--simulate" => args.simulate = Some(number(&value)),
+            "--save" => args.save = true,
             "--help" => {
                 print_help();
                 std::process::exit(0);
@@ -827,6 +837,9 @@ fn parse_args() -> Args {
         "feedback" => (1, 200, "text"),
         "hook" => (1, 1, "remind|guard"),
         "tap" | "active" | "timescale" | "wait" => (1, 1, "target"),
+        "get" => (1, 2, "object"),
+        "set" => (3, 3, "object field value"),
+        "add-component" | "remove-component" => (2, 2, "object type"),
         _ => (0, 0, ""),
     };
     if args.positional.len() < min {
@@ -932,6 +945,16 @@ fn build_fields(args: &Args) -> Map<String, Value> {
                 f.insert("clear".into(), json!(true));
             }
         }
+        "get" | "set" | "add-component" | "remove-component" => {
+            f.insert("arg".into(), json!(args.positional[0]));
+            f.insert("field".into(), args.positional.get(1).map(|s| json!(s)).unwrap_or(Value::Null));
+            f.insert("value".into(), args.positional.get(2).map(|s| json!(s)).unwrap_or(Value::Null));
+            if let Some(depth) = args.depth {
+                f.insert("depth".into(), json!(depth));
+            }
+            f.insert("save".into(), json!(args.save));
+            f.insert("force".into(), json!(args.force));
+        }
         "open-scene" => {
             f.insert("scene".into(), json!(args.positional[0]));
             f.insert("force".into(), json!(args.force));
@@ -949,7 +972,7 @@ fn default_timeout(command: &str) -> f64 {
         "state" | "dump" | "texts" | "clickables" | "tap" | "active" | "timescale" => 30.0,
         "run-tests" => 3600.0,
         "play" | "stop" => 300.0,
-        "screenshot" | "open-scene" => 120.0,
+        "screenshot" | "open-scene" | "get" | "set" | "add-component" | "remove-component" => 120.0,
         "console" => 30.0,
         "game-view-size" => 60.0,
         _ => 600.0,

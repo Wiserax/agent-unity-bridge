@@ -52,6 +52,11 @@ namespace AgentBridge
         public bool sheet;
         public bool isolate;
         public float simulate;
+
+        // get, set, add-component, remove-component
+        public string field;
+        public string value;
+        public bool save;
     }
 
     /// <summary>One group of equal console entries, as the console command reports it.</summary>

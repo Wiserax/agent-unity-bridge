@@ -53,6 +53,12 @@ namespace AgentBridge
                 case "open-scene":
                     OpenScene(s);
                     break;
+                case "get":
+                case "set":
+                case "add-component":
+                case "remove-component":
+                    BridgeEdit.Run(s);
+                    break;
                 default:
                     Bridge.Finish("error", $"unknown command '{s.request.command}'");
                     break;
