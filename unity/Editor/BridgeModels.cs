@@ -34,6 +34,29 @@ namespace AgentBridge
         public string label;
         public int depth;
         public bool fast;
+
+        // console
+        public string types;
+        public int tail;
+        public string since;
+        public string grep;
+        public bool full;
+        public bool clear;
+        public string mark;
+    }
+
+    /// <summary>One group of equal console entries, as the console command reports it.</summary>
+    [Serializable]
+    internal sealed class ConsoleEntryData
+    {
+        public string type;
+        public string message;
+        public string location;
+        public string stack;
+        public string file;
+        public int line;
+        public int count;
+        public string time;
     }
 
     [Serializable]
@@ -112,6 +135,8 @@ namespace AgentBridge
         public double reloadMedianSeconds;
         public string health;
         public string healthReason;
+        public int consoleErrors;
+        public int consoleWarnings;
         public string utc;
     }
 
@@ -138,6 +163,7 @@ namespace AgentBridge
         public string path;
         public int width;
         public int height;
+        public List<ConsoleEntryData> console = new List<ConsoleEntryData>();
         public List<string> notes = new List<string>();
         public List<string> logs = new List<string>();
         public EditorStatusData editor = new EditorStatusData();
@@ -175,6 +201,7 @@ namespace AgentBridge
         public int exceptionLogs;
         public int errorLogs;
         public long lastFileSize = -1;
+        public List<ConsoleEntryData> console = new List<ConsoleEntryData>();
         public List<string> notes = new List<string>();
         public List<string> logs = new List<string>();
         public string lastLog;

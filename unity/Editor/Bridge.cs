@@ -476,6 +476,17 @@ namespace AgentBridge
                     continue;
                 }
 
+                if (request.command == "console")
+                {
+                    // Reads (or clears) the Console window: answered at once like status, also while another command
+                    // runs, while a human plays and while the editor compiles.
+                    TryDelete(file);
+                    var state = NewState(request);
+                    state.startedUtc = Now();
+                    BridgeConsole.Handle(state);
+                    continue;
+                }
+
                 if (request.command == "kit" && request.op == "wait")
                 {
                     // A wait only watches: it never holds the queue, so other commands (above all stop) keep running
@@ -623,6 +634,12 @@ namespace AgentBridge
             SetLabel("idle");
         }
 
+        /// <summary>Writes the result of a command that is answered at once, outside the queue (status, console).</summary>
+        public static void WriteResultNow(RunningState state, string status, string message)
+        {
+            WriteResult(state, status, message);
+        }
+
         private static void WriteResult(RunningState state, string status, string message)
         {
             BridgeRequest request = state.request;
@@ -643,6 +660,7 @@ namespace AgentBridge
                 tests = state.tests ?? new TestSummary(),
                 returnValue = state.returnValue,
                 exception = state.exception,
+                console = state.console ?? new List<ConsoleEntryData>(),
                 notes = state.notes ?? new List<string>(),
                 logs = state.logs ?? new List<string>(),
                 editor = CaptureStatus(),
@@ -712,6 +730,7 @@ namespace AgentBridge
             };
 
             FillHealth(status);
+            (status.consoleErrors, status.consoleWarnings) = BridgeConsole.Counts();
             if (status.compileFailed)
             {
                 status.compileErrors = CurrentCompileErrors(out string source);

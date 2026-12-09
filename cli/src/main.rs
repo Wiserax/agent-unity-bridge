@@ -459,6 +459,11 @@ fn print_status(e: &Value) {
     if let Some(line) = v2::health_line(e) {
         println!("{line}");
     }
+    let console_errors = e.get("consoleErrors").and_then(Value::as_i64).unwrap_or(0);
+    let console_warnings = e.get("consoleWarnings").and_then(Value::as_i64).unwrap_or(0);
+    if console_errors > 0 || console_warnings > 0 {
+        println!("  console: {console_errors} error(s), {console_warnings} warning(s) since the last clear (unity-bridge console)");
+    }
     for m in list_of(e, "compileErrors") {
         println!("{}", compile_line("error", m));
     }
@@ -533,7 +538,7 @@ fn print_result(result: &Value, verbose: bool) {
         }
     }
 
-    if command == "run" || command == "kit" {
+    if TEXT_COMMANDS.contains(&command) {
         if truthy(result.get("returnValue")) {
             for line in str_of(result, "returnValue").lines() {
                 println!("  {line}");
@@ -547,7 +552,7 @@ fn print_result(result: &Value, verbose: bool) {
         }
         // A kit command that worked needs no game log: the answer is the value. Logs come with a failure or -v.
         let all = list_of(result, "logs");
-        let quiet = command == "kit" && str_of(result, "status") == "ok" && !verbose;
+        let quiet = (command != "run" && str_of(result, "status") == "ok" && !verbose) || command == "console";
         let logs = if quiet { &all[..0] } else { all };
         if !logs.is_empty() {
             let note = if verbose || logs.len() <= 25 { "" } else { " (last 25; --verbose for all)" };
@@ -597,12 +602,24 @@ struct Args {
     no_restart: bool,
     fast: bool,
     all: bool,
+    // console
+    types: Option<String>,
+    tail: Option<i64>,
+    since: Option<String>,
+    grep: Option<String>,
+    full: bool,
+    clear: bool,
+    mark: Option<String>,
 }
 
 const KIT: &[&str] = &["state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait"];
 
 const COMMANDS: &[&str] = &["open", "status", "refresh", "run-tests", "execute", "play", "stop", "screenshot", "game-view-size", "open-scene", "result",
-    "run", "state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait", "restart", "feedback", "report", "hook"];
+    "run", "state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait", "restart", "feedback", "report", "hook",
+    "console"];
+
+/// Commands whose answer is text in returnValue, printed line by line.
+const TEXT_COMMANDS: &[&str] = &["run", "kit", "console"];
 
 /// (flag, takes a value) allowed for each command; --timeout, --json, --verbose are common to all.
 fn options_for(command: &str) -> Vec<(&'static str, bool)> {
@@ -620,6 +637,8 @@ fn options_for(command: &str) -> Vec<(&'static str, bool)> {
         "state" => list.push(("--all", false)),
         "restart" => list.push(("--if-slow", false)),
         "report" => list.push(("--days", true)),
+        "console" => list.extend([("--type", true), ("--tail", true), ("--count", true), ("--since", true), ("--grep", true),
+            ("--full", false), ("--clear", false), ("--mark", true)]),
         _ => {}
     }
     list
@@ -655,6 +674,9 @@ fn print_help() {
     println!("  active NAME                        true or false");
     println!("  wait CONDITION [--timeout S]       block until active:X, inactive:X, text:X, notext:X, scene:X, playing, stopped (join with ' & ')");
     println!("  timescale X                        Time.timeScale");
+    println!("  console [--type error,warning,log|all] [--tail N] [--since MARK|HH:MM|5m] [--grep TEXT] [--full] [--clear]");
+    println!("                                     the editor Console, repeats counted once, one stack frame each (default: errors and warnings, last 30)");
+    println!("  console --mark NAME                put a marker in the Console; later: console --since NAME");
     println!("  restart [--if-slow] [--force]      close the editor and start a fresh one (cures slow domain reloads)");
     println!("  play --fast                        enter Play mode without a domain reload (not for final verification)");
     println!("\nmake the bridge better:");
@@ -756,6 +778,13 @@ fn parse_args() -> Args {
             "--no-restart" => args.no_restart = true,
             "--fast" => args.fast = true,
             "--all" => args.all = true,
+            "--type" => args.types = Some(value),
+            "--tail" | "--count" => args.tail = Some(number(&value) as i64),
+            "--since" => args.since = Some(value),
+            "--grep" => args.grep = Some(value),
+            "--full" => args.full = true,
+            "--clear" => args.clear = true,
+            "--mark" => args.mark = Some(value),
             "--help" => {
                 print_help();
                 std::process::exit(0);
@@ -840,6 +869,21 @@ fn build_fields(args: &Args) -> Map<String, Value> {
             f.insert("height".into(), json!(h));
             f.insert("force".into(), json!(args.force));
         }
+        "console" => {
+            f.insert("types".into(), opt(&args.types));
+            f.insert("since".into(), opt(&args.since));
+            f.insert("grep".into(), opt(&args.grep));
+            f.insert("mark".into(), opt(&args.mark));
+            if let Some(tail) = args.tail {
+                f.insert("tail".into(), json!(tail));
+            }
+            if args.full {
+                f.insert("full".into(), json!(true));
+            }
+            if args.clear {
+                f.insert("clear".into(), json!(true));
+            }
+        }
         "open-scene" => {
             f.insert("scene".into(), json!(args.positional[0]));
             f.insert("force".into(), json!(args.force));
@@ -858,6 +902,7 @@ fn default_timeout(command: &str) -> f64 {
         "run-tests" => 3600.0,
         "play" | "stop" => 300.0,
         "screenshot" | "open-scene" => 120.0,
+        "console" => 30.0,
         "game-view-size" => 60.0,
         _ => 600.0,
     }
@@ -1019,6 +1064,9 @@ fn run(p: &Paths, args: &Args) -> i32 {
             show(&result, args);
             if !args.json {
                 let status = str_of(&result, "status");
+                if status == "error" && str_of(&result, "message").starts_with("unknown command") {
+                    println!("  the editor side of the bridge is older than this client: copy unity/Editor into Assets/Editor/AgentBridge again (not during Play mode)");
+                }
                 if status != "ok" && status != "blocked" && !matches!(args.command.as_str(), "refresh" | "run-tests") {
                     v2::log_miss(p, "failed", &format!("{} {} => {}", args.command, args.positional.join(" "), str_of(&result, "message")));
                     println!("  if the bridge itself was the problem here, say so in one line: unity-bridge feedback \"...\"");
@@ -1032,3 +1080,4 @@ fn run(p: &Paths, args: &Args) -> i32 {
         }
     }
 }
+
