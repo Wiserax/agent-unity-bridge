@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="1280" height="640" fill="#0d1117"/>
+<rect x="0" y="0" width="1280" height="6" fill="#338ced"/>
+<text x="72" y="140" font-size="64" font-weight="700" fill="#f0f6fc">Agent-Unity Bridge</text>
+<text x="72" y="192" font-size="28" fill="#9da7b3">The Unity editor, driven from the shell by AI agents.</text>
+<text x="72" y="230" font-size="28" fill="#9da7b3">One small CLI. No schema in context. Compact text out.</text>
+<text x="72" y="330" font-size="44" font-weight="700" fill="#58a6ff">25x</text>
+<text x="250" y="314" font-size="22" fill="#f0f6fc">fewer tokens in context</text>
+<text x="250" y="342" font-size="20" fill="#9da7b3">than unity-mcp's tool list</text>
+<text x="72" y="422" font-size="44" font-weight="700" fill="#58a6ff">2.3x</text>
+<text x="250" y="406" font-size="22" fill="#f0f6fc">fewer tokens</text>
+<text x="250" y="434" font-size="20" fill="#9da7b3">over 12 common tasks</text>
+<text x="72" y="514" font-size="44" font-weight="700" fill="#58a6ff">1.8x</text>
+<text x="250" y="498" font-size="22" fill="#f0f6fc">fewer tokens</text>
+<text x="250" y="526" font-size="20" fill="#9da7b3">for a fix, play, check, screenshot job</text>
+<rect x="640" y="280" width="590" height="300" rx="12" fill="#161b22" stroke="#30363d"/>
+<circle cx="662" cy="300" r="6" fill="#ff5f56"/>
+<circle cx="682" cy="300" r="6" fill="#ffbd2e"/>
+<circle cx="702" cy="300" r="6" fill="#27c93f"/>
+<text x="660" y="332.0" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#f0f6fc" xml:space="preserve">$ unity-bridge refresh</text>
+<text x="660" y="352.5" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#8b949e" xml:space="preserve">refresh: ok in 9.6 s: scripts compiled, no compile errors</text>
+<text x="660" y="373.0" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#f0f6fc" xml:space="preserve">$ unity-bridge play</text>
+<text x="660" y="393.5" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#8b949e" xml:space="preserve">play: ok in 6.0 s (queued 1.3 s): in Play mode, muted, runnin…</text>
+<text x="660" y="414.0" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#f0f6fc" xml:space="preserve">$ unity-bridge wait active:Ready --timeout 120</text>
+<text x="660" y="434.5" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#8b949e" xml:space="preserve">kit: ok in 1.2 s: kit wait done</text>
+<text x="660" y="455.0" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#f0f6fc" xml:space="preserve">$ unity-bridge get Player Mover.ticks</text>
+<text x="660" y="475.5" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#8b949e" xml:space="preserve">ticks (int) = 13</text>
+<text x="660" y="496.0" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#f0f6fc" xml:space="preserve">$ unity-bridge screenshot scenario.png --camera main</text>
+<text x="660" y="516.5" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#8b949e" xml:space="preserve">screenshot: ok in 0.4 s: 1280x720 PNG, camera Main Camera: /p…</text>
+<text x="660" y="537.0" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#f0f6fc" xml:space="preserve">$ unity-bridge stop</text>
+<text x="660" y="557.5" font-family="'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace" font-size="14" fill="#8b949e" xml:space="preserve">stop: ok in 0.6 s: Play mode stopped; mute restored to False</text>
+<text x="72" y="600" font-size="18" fill="#6e7681">Measured against unity-mcp v10.3.0, Unity 6000.3. Method and raw data in bench/.</text>
+</svg>

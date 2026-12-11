@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="300" viewBox="0 0 850 300" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Scenario totals</title>
+<desc id="d">tokens 341.0 vs 606.0; seconds 18.23 vs 19.84; round trips 7.0 vs 9.0</desc>
+<text x="20.0" y="30.0" font-size="17" font-weight="600" fill="#efefef" text-anchor="start">One realistic task: fix a compile error, play, check a value, screenshot, stop</text>
+<text x="20.0" y="52.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Median of 10 runs per tool, same editor, same project.</text>
+<rect x="20" y="67" width="10" height="10" rx="2" fill="#338ced"/>
+<text x="36.0" y="76.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="start">Agent-Unity Bridge (CLI)</text>
+<rect x="230.8" y="67" width="10" height="10" rx="2" fill="#e76624"/>
+<text x="246.8" y="76.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="start">unity-mcp (MCP server)</text>
+<text x="20.0" y="108.0" font-size="13" font-weight="600" fill="#efefef" text-anchor="start">Tokens (request + response)</text>
+<text x="20.0" y="126.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Bridge 1.8x fewer tokens</text>
+<path d="M60,250 v-52.3 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v52.3 z" fill="#338ced"/>
+<text x="72.0" y="185.7" font-size="12.5" font-weight="600" fill="#efefef" text-anchor="middle">341</text>
+<path d="M140,250 v-96.0 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v96.0 z" fill="#e76624"/>
+<text x="152.0" y="142.0" font-size="12.5" font-weight="600" fill="#efefef" text-anchor="middle">606</text>
+<line x1="40.0" y1="250.0" x2="220.0" y2="250.0" stroke="#30363d" stroke-width="1"/>
+<text x="290.0" y="108.0" font-size="13" font-weight="600" fill="#efefef" text-anchor="start">Wall-clock seconds</text>
+<text x="290.0" y="126.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">about equal</text>
+<path d="M330,250 v-87.9 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v87.9 z" fill="#338ced"/>
+<text x="342.0" y="150.1" font-size="12.5" font-weight="600" fill="#efefef" text-anchor="middle">18.2 s</text>
+<path d="M410,250 v-96.0 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v96.0 z" fill="#e76624"/>
+<text x="422.0" y="142.0" font-size="12.5" font-weight="600" fill="#efefef" text-anchor="middle">19.8 s</text>
+<line x1="310.0" y1="250.0" x2="490.0" y2="250.0" stroke="#30363d" stroke-width="1"/>
+<text x="560.0" y="108.0" font-size="13" font-weight="600" fill="#efefef" text-anchor="start">Round trips</text>
+<text x="560.0" y="126.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Bridge 1.3x fewer calls</text>
+<path d="M600,250 v-73.8 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v73.8 z" fill="#338ced"/>
+<text x="612.0" y="164.2" font-size="12.5" font-weight="600" fill="#efefef" text-anchor="middle">7</text>
+<path d="M680,250 v-96.0 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v96.0 z" fill="#e76624"/>
+<text x="692.0" y="142.0" font-size="12.5" font-weight="600" fill="#efefef" text-anchor="middle">9</text>
+<line x1="580.0" y1="250.0" x2="760.0" y2="250.0" stroke="#30363d" stroke-width="1"/>
+<text x="20.0" y="284.0" font-size="11" font-weight="400" fill="#9c9c9c" text-anchor="start">Source: bench/results/scenario_runs.csv. Steps per tool: bench/results/transcripts/scenario__*.json.</text>
+</svg>
