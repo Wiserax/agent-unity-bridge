@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "dump",
+  "request": "unity-bridge dump",
+  "response": "kit: ok in 0.0 s: kit dump done\n  Main Camera [Camera,AudioListener]\n  Directional Light [Light]\n  Floor [MeshFilter,MeshCollider,MeshRenderer]\n  Player [MeshFilter,BoxCollider,MeshRenderer,Mover]\n  Ready",
+  "seconds": 0.044069756055250764,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 58
+ }
+]

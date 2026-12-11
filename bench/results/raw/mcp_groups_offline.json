@@ -1,0 +1,152 @@
+{
+ "jsonrpc": "2.0",
+ "id": 8,
+ "result": {
+  "content": [
+   {
+    "type": "text",
+    "text": "{\"groups\":[{\"name\":\"animation\",\"description\":\"Animator control & AnimationClip creation\",\"enabled\":false,\"default_enabled\":false,\"tools\":[\"manage_animation\"],\"tool_count\":1},{\"name\":\"asset_gen\",\"description\":\"AI asset generation \u2013 3D model gen/import, 2D image gen & audio gen (bring-your-own-key)\",\"enabled\":false,\"default_enabled\":false,\"tools\":[\"blender_bridge\",\"generate_audio\",\"generate_image\",\"generate_model\",\"import_model\",\"import_model_file\"],\"tool_count\":6},{\"name\":\"core\",\"description\":\"Essential scene, script, asset & editor tools (always on by default)\",\"enabled\":true,\"default_enabled\":true,\"tools\":[\"batch_execute\",\"execute_menu_item\",\"find_gameobjects\",\"find_in_file\",\"manage_asset\",\"manage_build\",\"manage_camera\",\"manage_components\",\"manage_editor\",\"manage_gameobject\",\"manage_graphics\",\"manage_material\",\"manage_packages\",\"manage_physics\",\"manage_prefabs\",\"manage_scene\",\"refresh_unity\",\"apply_text_edits\",\"create_script\",\"delete_script\",\"validate_script\",\"manage_script\",\"get_sha\",\"read_console\",\"script_apply_edits\"],\"tool_count\":25},{\"name\":\"docs\",\"description\":\"Unity API reflection and documentation lookup\",\"enabled\":false,\"default_enabled\":false,\"tools\":[\"unity_docs\",\"unity_reflect\"],\"tool_count\":2},{\"name\":\"probuilder\",\"description\":\"ProBuilder 3D modeling \u2013 requires com.unity.probuilder package\",\"enabled\":false,\"default_enabled\":false,\"tools\":[\"manage_probuilder\"],\"tool_count\":1},{\"name\":\"profiling\",\"description\":\"Unity Profiler session control, counters, memory snapshots & Frame Debugger\",\"enabled\":false,\"default_enabled\":false,\"tools\":[\"manage_profiler\"],\"tool_count\":1},{\"name\":\"scripting_ext\",\"description\":\"ScriptableObject management\",\"enabled\":true,\"default_enabled\":false,\"tools\":[\"execute_code\",\"manage_scriptable_object\"],\"tool_count\":2},{\"name\":\"testing\",\"description\":\"Test runner & async test jobs\",\"enabled\":true,\"default_enabled\":false,\"tools\":[\"run_tests\",\"get_test_job\"],\"tool_count\":2},{\"name\":\"ui\",\"description\":\"UI Toolkit (UXML, USS, UIDocument)\",\"enabled\":false,\"default_enabled\":false,\"tools\":[\"manage_ui\"],\"tool_count\":1},{\"name\":\"vfx\",\"description\":\"Visual effects \u2013 VFX Graph, shaders, procedural textures\",\"enabled\":false,\"default_enabled\":false,\"tools\":[\"manage_shader\",\"manage_texture\",\"manage_vfx\"],\"tool_count\":3}],\"note\":\"Use activate/deactivate to toggle groups for this session. Tools with group=None (server meta-tools) are always visible.\"}"
+   }
+  ],
+  "structuredContent": {
+   "groups": [
+    {
+     "name": "animation",
+     "description": "Animator control & AnimationClip creation",
+     "enabled": false,
+     "default_enabled": false,
+     "tools": [
+      "manage_animation"
+     ],
+     "tool_count": 1
+    },
+    {
+     "name": "asset_gen",
+     "description": "AI asset generation \u2013 3D model gen/import, 2D image gen & audio gen (bring-your-own-key)",
+     "enabled": false,
+     "default_enabled": false,
+     "tools": [
+      "blender_bridge",
+      "generate_audio",
+      "generate_image",
+      "generate_model",
+      "import_model",
+      "import_model_file"
+     ],
+     "tool_count": 6
+    },
+    {
+     "name": "core",
+     "description": "Essential scene, script, asset & editor tools (always on by default)",
+     "enabled": true,
+     "default_enabled": true,
+     "tools": [
+      "batch_execute",
+      "execute_menu_item",
+      "find_gameobjects",
+      "find_in_file",
+      "manage_asset",
+      "manage_build",
+      "manage_camera",
+      "manage_components",
+      "manage_editor",
+      "manage_gameobject",
+      "manage_graphics",
+      "manage_material",
+      "manage_packages",
+      "manage_physics",
+      "manage_prefabs",
+      "manage_scene",
+      "refresh_unity",
+      "apply_text_edits",
+      "create_script",
+      "delete_script",
+      "validate_script",
+      "manage_script",
+      "get_sha",
+      "read_console",
+      "script_apply_edits"
+     ],
+     "tool_count": 25
+    },
+    {
+     "name": "docs",
+     "description": "Unity API reflection and documentation lookup",
+     "enabled": false,
+     "default_enabled": false,
+     "tools": [
+      "unity_docs",
+      "unity_reflect"
+     ],
+     "tool_count": 2
+    },
+    {
+     "name": "probuilder",
+     "description": "ProBuilder 3D modeling \u2013 requires com.unity.probuilder package",
+     "enabled": false,
+     "default_enabled": false,
+     "tools": [
+      "manage_probuilder"
+     ],
+     "tool_count": 1
+    },
+    {
+     "name": "profiling",
+     "description": "Unity Profiler session control, counters, memory snapshots & Frame Debugger",
+     "enabled": false,
+     "default_enabled": false,
+     "tools": [
+      "manage_profiler"
+     ],
+     "tool_count": 1
+    },
+    {
+     "name": "scripting_ext",
+     "description": "ScriptableObject management",
+     "enabled": true,
+     "default_enabled": false,
+     "tools": [
+      "execute_code",
+      "manage_scriptable_object"
+     ],
+     "tool_count": 2
+    },
+    {
+     "name": "testing",
+     "description": "Test runner & async test jobs",
+     "enabled": true,
+     "default_enabled": false,
+     "tools": [
+      "run_tests",
+      "get_test_job"
+     ],
+     "tool_count": 2
+    },
+    {
+     "name": "ui",
+     "description": "UI Toolkit (UXML, USS, UIDocument)",
+     "enabled": false,
+     "default_enabled": false,
+     "tools": [
+      "manage_ui"
+     ],
+     "tool_count": 1
+    },
+    {
+     "name": "vfx",
+     "description": "Visual effects \u2013 VFX Graph, shaders, procedural textures",
+     "enabled": false,
+     "default_enabled": false,
+     "tools": [
+      "manage_shader",
+      "manage_texture",
+      "manage_vfx"
+     ],
+     "tool_count": 3
+    }
+   ],
+   "note": "Use activate/deactivate to toggle groups for this session. Tools with group=None (server meta-tools) are always visible."
+  },
+  "isError": false
+ }
+}

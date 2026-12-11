@@ -1,0 +1,41 @@
+tool,run,phase,seconds,ok
+unity-bridge,0,process start to first answer (status),0.0466,1
+unity-mcp,0,server spawn + initialize,2.2228,1
+unity-mcp,0,+ tools/list,2.3845,1
+unity-mcp,0,process start to first answer (editor/state),2.5464,1
+unity-bridge,1,process start to first answer (status),0.0611,1
+unity-mcp,1,server spawn + initialize,1.7348,1
+unity-mcp,1,+ tools/list,1.8851,1
+unity-mcp,1,process start to first answer (editor/state),2.0155,1
+unity-bridge,2,process start to first answer (status),0.0515,1
+unity-mcp,2,server spawn + initialize,1.6542,1
+unity-mcp,2,+ tools/list,1.7831,1
+unity-mcp,2,process start to first answer (editor/state),1.8969,1
+unity-bridge,3,process start to first answer (status),0.0391,1
+unity-mcp,3,server spawn + initialize,1.6543,1
+unity-mcp,3,+ tools/list,1.8172,1
+unity-mcp,3,process start to first answer (editor/state),1.9483,1
+unity-bridge,4,process start to first answer (status),0.0453,1
+unity-mcp,4,server spawn + initialize,1.5856,1
+unity-mcp,4,+ tools/list,1.786,1
+unity-mcp,4,process start to first answer (editor/state),1.9666,1
+unity-bridge,5,process start to first answer (status),0.0421,1
+unity-mcp,5,server spawn + initialize,1.7851,1
+unity-mcp,5,+ tools/list,1.9385,1
+unity-mcp,5,process start to first answer (editor/state),2.0595,1
+unity-bridge,6,process start to first answer (status),0.0445,1
+unity-mcp,6,server spawn + initialize,1.8386,1
+unity-mcp,6,+ tools/list,2.0666,1
+unity-mcp,6,process start to first answer (editor/state),2.1756,1
+unity-bridge,7,process start to first answer (status),0.0337,1
+unity-mcp,7,server spawn + initialize,1.7176,1
+unity-mcp,7,+ tools/list,1.8798,1
+unity-mcp,7,process start to first answer (editor/state),2.0328,1
+unity-bridge,8,process start to first answer (status),0.0459,1
+unity-mcp,8,server spawn + initialize,1.877,1
+unity-mcp,8,+ tools/list,2.0007,1
+unity-mcp,8,process start to first answer (editor/state),2.1668,1
+unity-bridge,9,process start to first answer (status),0.0566,1
+unity-mcp,9,server spawn + initialize,1.7273,1
+unity-mcp,9,+ tools/list,1.963,1
+unity-mcp,9,process start to first answer (editor/state),2.0652,1

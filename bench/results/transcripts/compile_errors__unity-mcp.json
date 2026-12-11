@@ -1,0 +1,26 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "refresh_unity",
+  "request": "{\"name\": \"refresh_unity\", \"arguments\": {\"mode\": \"force\", \"scope\": \"all\", \"compile\": \"request\", \"wait_for_ready\": true}}",
+  "response": "{\"success\":true,\"message\":\"Refresh requested.\",\"error\":null,\"data\":{\"refresh_triggered\":true,\"compile_requested\":true,\"compile_started\":true,\"resulting_state\":\"compiling\",\"hint\":\"If Unity enters compilation/domain reload, poll the mcpforunity://editor/state resource until data.advice.ready_for_tools is true.\"},\"hint\":null}",
+  "seconds": 4.363056186004542,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 36,
+  "resp_tokens": 73
+ },
+ {
+  "tool": "unity-mcp",
+  "action": "read_console:get",
+  "request": "{\"name\": \"read_console\", \"arguments\": {\"action\": \"get\", \"types\": [\"error\"]}}",
+  "response": "{\"success\":true,\"message\":\"Retrieved 1 log entries.\",\"data\":[\"Assets/Scripts/Broken.cs(3,17): error CS1525: Invalid expression term ';'\\n\"]}",
+  "seconds": 0.08503065200056881,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 23,
+  "resp_tokens": 39
+ }
+]

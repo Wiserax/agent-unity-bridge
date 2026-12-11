@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "run",
+  "request": "unity-bridge run -e 'var g = GameObject.CreatePrimitive(PrimitiveType.Cube); g.name = \"BenchCube\"; g.transform.position = new Vector3(2, 0.5f, 5 * 0.001f); Undo.RegisterCreatedObjectUndo(g, \"Create BenchCube\"); return g.name;'",
+  "response": "snippet: compiled outside the editor in 1.43 s\nrun: ok in 0.0 s: run done\n  BenchCube",
+  "seconds": 1.5076807270525023,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 68,
+  "resp_tokens": 29
+ }
+]

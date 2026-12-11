@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "manage_scene:get_hierarchy",
+  "request": "{\"name\": \"manage_scene\", \"arguments\": {\"action\": \"get_hierarchy\"}}",
+  "response": "{\"success\":true,\"message\":\"Retrieved hierarchy page for scene 'Bench'.\",\"data\":{\"scope\":\"roots\",\"cursor\":0,\"pageSize\":50,\"next_cursor\":null,\"truncated\":false,\"total\":5,\"items\":[{\"name\":\"Main Camera\",\"instanceID\":25224,\"activeSelf\":true,\"activeInHierarchy\":true,\"tag\":\"MainCamera\",\"layer\":0,\"isStatic\":false,\"path\":\"Main Camera\",\"childCount\":0,\"childrenTruncated\":false,\"childrenCursor\":null,\"childrenPageSizeDefault\":200,\"componentTypes\":[\"Transform\",\"Camera\",\"AudioListener\"]},{\"name\":\"Directional Light\",\"instanceID\":25232,\"activeSelf\":true,\"activeInHierarchy\":true,\"tag\":\"Untagged\",\"layer\":0,\"isStatic\":false,\"path\":\"Directional Light\",\"childCount\":0,\"childrenTruncated\":false,\"childrenCursor\":null,\"childrenPageSizeDefault\":200,\"componentTypes\":[\"Transform\",\"Light\"]},{\"name\":\"Floor\",\"instanceID\":25210,\"activeSelf\":true,\"activeInHierarchy\":true,\"tag\":\"Untagged\",\"layer\":0,\"isStatic\":false,\"path\":\"Floor\",\"childCount\":0,\"childrenTruncated\":false,\"childrenCursor\":null,\"childrenPageSizeDefault\":200,\"componentTypes\":[\"Transform\",\"MeshFilter\",\"MeshCollider\",\"MeshRenderer\"]},{\"name\":\"Player\",\"instanceID\":25198,\"activeSelf\":true,\"activeInHierarchy\":true,\"tag\":\"Untagged\",\"layer\":0,\"isStatic\":false,\"path\":\"Player\",\"childCount\":0,\"childrenTruncated\":false,\"childrenCursor\":null,\"childrenPageSizeDefault\":200,\"componentTypes\":[\"Transform\",\"MeshFilter\",\"BoxCollider\",\"MeshRenderer\",\"Mover\"]},{\"name\":\"Ready\",\"instanceID\":25220,\"activeSelf\":true,\"activeInHierarchy\":true,\"tag\":\"Untagged\",\"layer\":0,\"isStatic\":false,\"path\":\"Ready\",\"childCount\":0,\"childrenTruncated\":false,\"childrenCursor\":null,\"childrenPageSizeDefault\":200,\"componentTypes\":[\"Transform\"]}]}}",
+  "seconds": 0.12427848193328828,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 18,
+  "resp_tokens": 424
+ }
+]

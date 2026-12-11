@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "manage_camera:screenshot",
+  "request": "{\"name\": \"manage_camera\", \"arguments\": {\"action\": \"screenshot\", \"camera\": \"Main Camera\", \"include_image\": true}}",
+  "response": "{\"success\": true, \"message\": \"Screenshot captured to 'Assets/Screenshots/screenshot-20261211-202131.png' (camera: Main Camera).\", \"data\": {\"path\": \"Assets/Screenshots/screenshot-20261211-202131.png\", \"fullPath\": \"/path/to/BenchProject/Assets/Screenshots/screenshot-20261211-202131.png\", \"superSize\": 1, \"isAsync\": false, \"camera\": \"Main Camera\", \"captureSource\": \"game_view\", \"imageWidth\": 640, \"imageHeight\": 276}}",
+  "seconds": 0.4753636800451204,
+  "ok": true,
+  "image_bytes": 47056,
+  "image_size": "640x276",
+  "req_tokens": 30,
+  "resp_tokens": 125
+ }
+]

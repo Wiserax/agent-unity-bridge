@@ -1,0 +1,26 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "find_gameobjects",
+  "request": "{\"name\": \"find_gameobjects\", \"arguments\": {\"search_term\": \"Player\"}}",
+  "response": "{\"success\":true,\"message\":\"Found GameObjects\",\"data\":{\"instanceIDs\":[25198],\"pageSize\":50,\"cursor\":0,\"nextCursor\":null,\"totalCount\":1,\"hasMore\":false}}",
+  "seconds": 0.11801198392640799,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 18,
+  "resp_tokens": 43
+ },
+ {
+  "tool": "unity-mcp",
+  "action": "resources/read",
+  "request": "{\"uri\": \"mcpforunity://scene/gameobject/25198/component/Mover\"}",
+  "response": "{\"success\":true,\"message\":null,\"error\":null,\"data\":{\"gameObjectID\":25198,\"gameObjectName\":\"Player\",\"component\":{\"typeName\":\"Mover\",\"instanceID\":25200,\"properties\":{\"speed\":2.0,\"ticks\":0,\"ready\":{\"name\":\"Ready\",\"instanceID\":25220}}}},\"hint\":null}",
+  "seconds": 0.04993227298837155,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 19,
+  "resp_tokens": 71
+ }
+]

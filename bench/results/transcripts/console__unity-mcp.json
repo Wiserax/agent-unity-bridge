@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "read_console:get",
+  "request": "{\"name\": \"read_console\", \"arguments\": {\"action\": \"get\", \"types\": [\"error\", \"warning\"]}}",
+  "response": "{\"success\":true,\"message\":\"Retrieved 1 log entries.\",\"data\":[\"Assets/Scripts/Broken.cs(3,17): error CS1525: Invalid expression term ';'\\n\"]}",
+  "seconds": 0.012592859915457666,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 26,
+  "resp_tokens": 39
+ }
+]

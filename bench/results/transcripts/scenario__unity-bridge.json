@@ -1,0 +1,86 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "console",
+  "request": "unity-bridge console",
+  "response": "console: ok in 0.0 s: 1 error(s) (1 compile), 0 warning(s), 0 log(s) since the last clear; showing 1 of 1 distinct (1 entry: errors and warnings)\n  [compile 20:09:22] Assets/Scripts/Broken.cs(3,17): error CS1525: Invalid expression term ';'",
+  "seconds": 0.059608540032058954,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 80
+ },
+ {
+  "tool": "unity-bridge",
+  "action": "refresh",
+  "request": "unity-bridge refresh",
+  "response": "refresh: ok in 9.6 s: scripts compiled, no compile errors\n  compiled: True, errors: 0, warnings in this compile: 0",
+  "seconds": 9.636951538966969,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 34
+ },
+ {
+  "tool": "unity-bridge",
+  "action": "play",
+  "request": "unity-bridge play",
+  "response": "play: ok in 6.0 s (queued 1.3 s): in Play mode, muted, running in the background: Bench",
+  "seconds": 7.329319891054183,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 29
+ },
+ {
+  "tool": "unity-bridge",
+  "action": "wait",
+  "request": "unity-bridge wait active:Ready --timeout 120",
+  "response": "kit: ok in 1.2 s: kit wait done\n  active:Ready after 1.2 s",
+  "seconds": 1.2814490890596062,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 11,
+  "resp_tokens": 24
+ },
+ {
+  "tool": "unity-bridge",
+  "action": "get",
+  "request": "unity-bridge get Player Mover.ticks",
+  "response": "get: ok in 0.1 s: Mover.ticks on Player\n  ticks (int) = 13",
+  "seconds": 0.16514274303335696,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 9,
+  "resp_tokens": 25
+ },
+ {
+  "tool": "unity-bridge",
+  "action": "screenshot",
+  "request": "unity-bridge screenshot /path/to/BenchProject/Captures/scenario.png --camera main",
+  "response": "screenshot: ok in 0.4 s: 1280x720 PNG, camera Main Camera: /path/to/BenchProject/Captures/scenario.png\n  camera Main Camera: /path/to/BenchProject/Captures/scenario.png (1280x720, brightness 206, contrast 63.6, 46% differs from the corner)",
+  "seconds": 0.47196482599247247,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 19,
+  "resp_tokens": 76
+ },
+ {
+  "tool": "unity-bridge",
+  "action": "stop",
+  "request": "unity-bridge stop",
+  "response": "stop: ok in 0.6 s: Play mode stopped; mute restored to False",
+  "seconds": 0.6450412300182506,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 18
+ }
+]

@@ -1,0 +1,21 @@
+{
+  "dependencies": {
+    "com.coplaydev.unity-mcp": "file:/path/to/unity-mcp/MCPForUnity",
+    "com.unity.nuget.newtonsoft-json": "3.2.2",
+    "com.unity.sdk.linux-x86_64": "1.1.1",
+    "com.unity.test-framework": "1.6.0",
+    "com.unity.toolchain.linux-x86_64-linux": "1.1.1",
+    "com.unity.ugui": "2.0.0",
+    "com.unity.modules.animation": "1.0.0",
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.physics2d": "1.0.0",
+    "com.unity.modules.screencapture": "1.0.0",
+    "com.unity.modules.ui": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0",
+    "com.unity.modules.unitywebrequest": "1.0.0"
+  }
+}

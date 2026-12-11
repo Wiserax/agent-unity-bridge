@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "execute_code:execute",
+  "request": "{\"name\": \"execute_code\", \"arguments\": {\"action\": \"execute\", \"code\": \"return UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Length + 30 * 0;\"}}",
+  "response": "{\"success\":true,\"message\":\"Code executed successfully.\",\"data\":{\"result\":5,\"compiler\":\"codedom\"}}",
+  "seconds": 1.6204893679823726,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 46,
+  "resp_tokens": 22
+ }
+]

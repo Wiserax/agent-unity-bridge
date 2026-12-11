@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "get",
+  "request": "unity-bridge get Player Mover",
+  "response": "get: ok in 0.0 s: Mover on Player\n  speed (float) = 2\n  ticks (int) = 0\n  ready (GameObject) = Ready (GameObject)",
+  "seconds": 0.042575842002406716,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 7,
+  "resp_tokens": 45
+ }
+]

@@ -1,0 +1,38 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "play",
+  "request": "unity-bridge play",
+  "response": "play: ok in 5.3 s: in Play mode, muted, running in the background: Bench",
+  "seconds": 5.367648710962385,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 22
+ },
+ {
+  "tool": "unity-bridge",
+  "action": "wait",
+  "request": "unity-bridge wait active:Ready --timeout 120",
+  "response": "kit: ok in 1.2 s: kit wait done\n  active:Ready after 1.2 s",
+  "seconds": 1.210295179975219,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 11,
+  "resp_tokens": 24
+ },
+ {
+  "tool": "unity-bridge",
+  "action": "stop",
+  "request": "unity-bridge stop",
+  "response": "stop: ok in 0.5 s: Play mode stopped; mute restored to False",
+  "seconds": 0.6009477869374678,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 18
+ }
+]

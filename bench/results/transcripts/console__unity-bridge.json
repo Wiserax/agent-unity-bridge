@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "console",
+  "request": "unity-bridge console",
+  "response": "console: ok in 0.0 s: 1 error(s) (1 compile), 0 warning(s), 0 log(s) since the last clear; showing 1 of 1 distinct (1 entry: errors and warnings)\n  [compile 20:01:38] Assets/Scripts/Broken.cs(3,17): error CS1525: Invalid expression term ';'",
+  "seconds": 0.03161587007343769,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 80
+ }
+]

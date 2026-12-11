@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "run",
+  "request": "unity-bridge run -e 'return UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Length + 29 * 0;'",
+  "response": "snippet: compiled outside the editor in 1.21 s\nrun: ok in 0.0 s: run done\n  5",
+  "seconds": 1.2751244800165296,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 32,
+  "resp_tokens": 29
+ }
+]

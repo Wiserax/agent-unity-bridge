@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "manage_gameobject:create",
+  "request": "{\"name\": \"manage_gameobject\", \"arguments\": {\"action\": \"create\", \"name\": \"BenchCube\", \"primitive_type\": \"Cube\", \"position\": [2, 0.5, 0.006]}}",
+  "response": "{\"success\":true,\"message\":\"GameObject 'BenchCube' created successfully in scene.\",\"data\":{\"name\":\"BenchCube\",\"instanceID\":-38790,\"tag\":\"Untagged\",\"layer\":0,\"activeSelf\":true,\"activeInHierarchy\":true,\"isStatic\":false,\"scenePath\":\"Assets/Scenes/Bench.unity\",\"transform\":{\"position\":{\"x\":2.0,\"y\":0.5,\"z\":0.006},\"localPosition\":{\"x\":2.0,\"y\":0.5,\"z\":0.006},\"rotation\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"localRotation\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"scale\":{\"x\":1.0,\"y\":1.0,\"z\":1.0},\"forward\":{\"x\":0.0,\"y\":0.0,\"z\":1.0},\"up\":{\"x\":0.0,\"y\":1.0,\"z\":0.0},\"right\":{\"x\":1.0,\"y\":0.0,\"z\":0.0}},\"parentInstanceID\":0,\"componentNames\":[\"UnityEngine.Transform\",\"UnityEngine.MeshFilter\",\"UnityEngine.BoxCollider\",\"UnityEngine.MeshRenderer\"]}}",
+  "seconds": 0.28397937200497836,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 48,
+  "resp_tokens": 263
+ }
+]

@@ -1,0 +1,38 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "manage_editor:play",
+  "request": "{\"name\": \"manage_editor\", \"arguments\": {\"action\": \"play\"}}",
+  "response": "{\"success\":true,\"message\":\"Entered play mode.\",\"data\":null}",
+  "seconds": 0.10192387399729341,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 16,
+  "resp_tokens": 15
+ },
+ {
+  "tool": "unity-mcp",
+  "action": "find_gameobjects",
+  "request": "{\"name\": \"find_gameobjects\", \"arguments\": {\"search_term\": \"Ready\"}}",
+  "response": "{\"success\":true,\"message\":\"Found GameObjects\",\"data\":{\"instanceIDs\":[25220],\"pageSize\":50,\"cursor\":0,\"nextCursor\":null,\"totalCount\":1,\"hasMore\":false}}",
+  "seconds": 6.530541184940375,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 18,
+  "resp_tokens": 43
+ },
+ {
+  "tool": "unity-mcp",
+  "action": "manage_editor:stop",
+  "request": "{\"name\": \"manage_editor\", \"arguments\": {\"action\": \"stop\"}}",
+  "response": "{\"success\":true,\"message\":\"Exited play mode.\",\"data\":null}",
+  "seconds": 0.06384073500521481,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 16,
+  "resp_tokens": 15
+ }
+]

@@ -1,0 +1,4 @@
+tool,task,run,warmup,round_trips,req_tokens,resp_tokens,total_tokens,seconds,ok,image_bytes,image_size
+unity-mcp,screenshot_inline,0,0,1,30,125,155,0.4754,1,47056,640x276
+unity-mcp,screenshot_inline,1,0,1,30,125,155,0.4595,1,47056,640x276
+unity-mcp,screenshot_inline,2,0,1,30,131,161,0.6681,1,47056,640x276

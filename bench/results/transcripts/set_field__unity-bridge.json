@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "set",
+  "request": "unity-bridge set Player Mover.speed 2",
+  "response": "set: ok in 0.0 s: set Mover.speed on Player, scene not saved\n  speed: 2 -> 2\n  note: the scene Assets/Scenes/Bench.unity has unsaved changes: add --save to save them, or discard with unity-bridge open-scene Assets/Scenes/Bench.unity --force (Undo works too)",
+  "seconds": 0.05044100608211011,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 10,
+  "resp_tokens": 77
+ }
+]

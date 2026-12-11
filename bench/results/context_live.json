@@ -1,0 +1,476 @@
+{
+ "tokenizer": "o200k_base",
+ "rows": [
+  {
+   "tool": "unity-mcp",
+   "variant": "default tool groups (48 tools)",
+   "part": "tool definitions",
+   "tokens": 27966,
+   "bytes": 104027,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-mcp",
+   "variant": "default tool groups (48 tools)",
+   "part": "server instructions",
+   "tokens": 1202,
+   "bytes": 5302,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-mcp",
+   "variant": "core group only (29 tools)",
+   "part": "tool definitions",
+   "tokens": 16404,
+   "bytes": 60803,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-mcp",
+   "variant": "core group only (29 tools)",
+   "part": "server instructions",
+   "tokens": 1202,
+   "bytes": 5302,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-mcp",
+   "variant": "core + testing, scripting_ext groups (33 tools)",
+   "part": "tool definitions",
+   "tokens": 17962,
+   "bytes": 66775,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-mcp",
+   "variant": "core + testing, scripting_ext groups (33 tools)",
+   "part": "server instructions",
+   "tokens": 1202,
+   "bytes": 5302,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-mcp",
+   "variant": "all groups (48 tools)",
+   "part": "tool definitions",
+   "tokens": 27966,
+   "bytes": 104027,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-mcp",
+   "variant": "all groups (48 tools)",
+   "part": "server instructions",
+   "tokens": 1202,
+   "bytes": 5302,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-bridge",
+   "variant": "rules + --help",
+   "part": "session rules (hook remind)",
+   "tokens": 256,
+   "bytes": 1017,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-bridge",
+   "variant": "rules + --help",
+   "part": "unity-bridge --help",
+   "tokens": 892,
+   "bytes": 3865,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-bridge",
+   "variant": "rules + --help + full manual",
+   "part": "session rules (hook remind)",
+   "tokens": 256,
+   "bytes": 1017,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-bridge",
+   "variant": "rules + --help + full manual",
+   "part": "unity-bridge --help",
+   "tokens": 892,
+   "bytes": 3865,
+   "tag": "live"
+  },
+  {
+   "tool": "unity-bridge",
+   "variant": "rules + --help + full manual",
+   "part": "docs/COMMANDS.md",
+   "tokens": 4638,
+   "bytes": 17703,
+   "tag": "live"
+  }
+ ],
+ "mcp": {
+  "server": {
+   "name": "mcp-for-unity-server",
+   "version": "3.4.13"
+  },
+  "tools_default": [
+   "batch_execute",
+   "blender_bridge",
+   "debug_request_context",
+   "execute_code",
+   "execute_menu_item",
+   "find_gameobjects",
+   "find_in_file",
+   "generate_audio",
+   "generate_image",
+   "generate_model",
+   "import_model",
+   "import_model_file",
+   "manage_animation",
+   "manage_asset",
+   "manage_build",
+   "manage_camera",
+   "manage_components",
+   "manage_editor",
+   "manage_gameobject",
+   "manage_graphics",
+   "manage_material",
+   "manage_packages",
+   "manage_physics",
+   "manage_prefabs",
+   "manage_probuilder",
+   "manage_profiler",
+   "manage_scene",
+   "refresh_unity",
+   "apply_text_edits",
+   "create_script",
+   "delete_script",
+   "validate_script",
+   "manage_script",
+   "manage_script_capabilities",
+   "get_sha",
+   "manage_scriptable_object",
+   "manage_shader",
+   "manage_texture",
+   "manage_tools",
+   "manage_ui",
+   "manage_vfx",
+   "read_console",
+   "run_tests",
+   "get_test_job",
+   "script_apply_edits",
+   "set_active_instance",
+   "unity_docs",
+   "unity_reflect"
+  ],
+  "resources_tokens_not_counted": 1973,
+  "tools_core": [
+   "batch_execute",
+   "debug_request_context",
+   "execute_menu_item",
+   "find_gameobjects",
+   "find_in_file",
+   "manage_asset",
+   "manage_build",
+   "manage_camera",
+   "manage_components",
+   "manage_editor",
+   "manage_gameobject",
+   "manage_graphics",
+   "manage_material",
+   "manage_packages",
+   "manage_physics",
+   "manage_prefabs",
+   "manage_scene",
+   "refresh_unity",
+   "apply_text_edits",
+   "create_script",
+   "delete_script",
+   "validate_script",
+   "manage_script",
+   "manage_script_capabilities",
+   "get_sha",
+   "manage_tools",
+   "read_console",
+   "script_apply_edits",
+   "set_active_instance"
+  ],
+  "tools_tasks": [
+   "batch_execute",
+   "debug_request_context",
+   "execute_code",
+   "execute_menu_item",
+   "find_gameobjects",
+   "find_in_file",
+   "manage_asset",
+   "manage_build",
+   "manage_camera",
+   "manage_components",
+   "manage_editor",
+   "manage_gameobject",
+   "manage_graphics",
+   "manage_material",
+   "manage_packages",
+   "manage_physics",
+   "manage_prefabs",
+   "manage_scene",
+   "refresh_unity",
+   "apply_text_edits",
+   "create_script",
+   "delete_script",
+   "validate_script",
+   "manage_script",
+   "manage_script_capabilities",
+   "get_sha",
+   "manage_scriptable_object",
+   "manage_tools",
+   "read_console",
+   "run_tests",
+   "get_test_job",
+   "script_apply_edits",
+   "set_active_instance"
+  ],
+  "tools_all": [
+   "batch_execute",
+   "blender_bridge",
+   "debug_request_context",
+   "execute_code",
+   "execute_menu_item",
+   "find_gameobjects",
+   "find_in_file",
+   "generate_audio",
+   "generate_image",
+   "generate_model",
+   "import_model",
+   "import_model_file",
+   "manage_animation",
+   "manage_asset",
+   "manage_build",
+   "manage_camera",
+   "manage_components",
+   "manage_editor",
+   "manage_gameobject",
+   "manage_graphics",
+   "manage_material",
+   "manage_packages",
+   "manage_physics",
+   "manage_prefabs",
+   "manage_probuilder",
+   "manage_profiler",
+   "manage_scene",
+   "refresh_unity",
+   "apply_text_edits",
+   "create_script",
+   "delete_script",
+   "validate_script",
+   "manage_script",
+   "manage_script_capabilities",
+   "get_sha",
+   "manage_scriptable_object",
+   "manage_shader",
+   "manage_texture",
+   "manage_tools",
+   "manage_ui",
+   "manage_vfx",
+   "read_console",
+   "run_tests",
+   "get_test_job",
+   "script_apply_edits",
+   "set_active_instance",
+   "unity_docs",
+   "unity_reflect"
+  ],
+  "per_tool_tokens": [
+   {
+    "name": "manage_physics",
+    "tokens": 2593
+   },
+   {
+    "name": "manage_graphics",
+    "tokens": 2070
+   },
+   {
+    "name": "manage_camera",
+    "tokens": 1641
+   },
+   {
+    "name": "manage_ui",
+    "tokens": 1280
+   },
+   {
+    "name": "manage_probuilder",
+    "tokens": 1195
+   },
+   {
+    "name": "manage_gameobject",
+    "tokens": 1137
+   },
+   {
+    "name": "blender_bridge",
+    "tokens": 1111
+   },
+   {
+    "name": "manage_prefabs",
+    "tokens": 1070
+   },
+   {
+    "name": "manage_profiler",
+    "tokens": 826
+   },
+   {
+    "name": "manage_scene",
+    "tokens": 766
+   },
+   {
+    "name": "manage_build",
+    "tokens": 752
+   },
+   {
+    "name": "script_apply_edits",
+    "tokens": 737
+   },
+   {
+    "name": "manage_texture",
+    "tokens": 732
+   },
+   {
+    "name": "generate_model",
+    "tokens": 710
+   },
+   {
+    "name": "generate_image",
+    "tokens": 684
+   },
+   {
+    "name": "unity_docs",
+    "tokens": 680
+   },
+   {
+    "name": "manage_components",
+    "tokens": 629
+   },
+   {
+    "name": "generate_audio",
+    "tokens": 575
+   },
+   {
+    "name": "manage_packages",
+    "tokens": 543
+   },
+   {
+    "name": "import_model",
+    "tokens": 515
+   },
+   {
+    "name": "manage_material",
+    "tokens": 504
+   },
+   {
+    "name": "manage_asset",
+    "tokens": 482
+   },
+   {
+    "name": "manage_scriptable_object",
+    "tokens": 477
+   },
+   {
+    "name": "import_model_file",
+    "tokens": 474
+   },
+   {
+    "name": "execute_code",
+    "tokens": 446
+   },
+   {
+    "name": "run_tests",
+    "tokens": 426
+   },
+   {
+    "name": "apply_text_edits",
+    "tokens": 398
+   },
+   {
+    "name": "manage_animation",
+    "tokens": 385
+   },
+   {
+    "name": "read_console",
+    "tokens": 378
+   },
+   {
+    "name": "manage_editor",
+    "tokens": 373
+   },
+   {
+    "name": "find_gameobjects",
+    "tokens": 346
+   },
+   {
+    "name": "manage_vfx",
+    "tokens": 330
+   },
+   {
+    "name": "unity_reflect",
+    "tokens": 315
+   },
+   {
+    "name": "batch_execute",
+    "tokens": 301
+   },
+   {
+    "name": "manage_tools",
+    "tokens": 216
+   },
+   {
+    "name": "find_in_file",
+    "tokens": 209
+   },
+   {
+    "name": "manage_script",
+    "tokens": 209
+   },
+   {
+    "name": "get_test_job",
+    "tokens": 205
+   },
+   {
+    "name": "refresh_unity",
+    "tokens": 191
+   },
+   {
+    "name": "manage_shader",
+    "tokens": 177
+   },
+   {
+    "name": "create_script",
+    "tokens": 168
+   },
+   {
+    "name": "validate_script",
+    "tokens": 144
+   },
+   {
+    "name": "get_sha",
+    "tokens": 118
+   },
+   {
+    "name": "set_active_instance",
+    "tokens": 96
+   },
+   {
+    "name": "manage_script_capabilities",
+    "tokens": 95
+   },
+   {
+    "name": "delete_script",
+    "tokens": 90
+   },
+   {
+    "name": "execute_menu_item",
+    "tokens": 65
+   },
+   {
+    "name": "debug_request_context",
+    "tokens": 53
+   }
+  ]
+ }
+}

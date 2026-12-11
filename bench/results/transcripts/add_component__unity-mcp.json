@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "manage_components:add",
+  "request": "{\"name\": \"manage_components\", \"arguments\": {\"action\": \"add\", \"target\": \"Player\", \"component_type\": \"Rigidbody\"}}",
+  "response": "{\"success\":true,\"message\":\"Component 'Rigidbody' added to 'Player'.\",\"data\":{\"instanceID\":25198,\"componentType\":\"UnityEngine.Rigidbody\",\"componentInstanceID\":-11214}}",
+  "seconds": 0.1669400540413335,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 30,
+  "resp_tokens": 42
+ }
+]

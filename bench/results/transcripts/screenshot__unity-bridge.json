@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "screenshot",
+  "request": "unity-bridge screenshot /path/to/BenchProject/Captures/bridge.png --camera main",
+  "response": "screenshot: ok in 0.2 s: 1280x720 PNG, camera Main Camera: /path/to/BenchProject/Captures/bridge.png\n  camera Main Camera: /path/to/BenchProject/Captures/bridge.png (1280x720, brightness 206, contrast 63.6, 46% differs from the corner)",
+  "seconds": 0.23862131196074188,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 19,
+  "resp_tokens": 76
+ }
+]

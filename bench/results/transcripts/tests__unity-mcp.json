@@ -1,0 +1,26 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "run_tests",
+  "request": "{\"name\": \"run_tests\", \"arguments\": {\"mode\": \"EditMode\"}}",
+  "response": "{\"success\":true,\"message\":\"Test job started.\",\"error\":null,\"data\":{\"job_id\":\"8b5553752b39405cb23edba60d67f415\",\"status\":\"running\",\"mode\":\"EditMode\",\"include_details\":false,\"include_failed_tests\":false},\"hint\":null}",
+  "seconds": 0.46296041004825383,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 17,
+  "resp_tokens": 62
+ },
+ {
+  "tool": "unity-mcp",
+  "action": "get_test_job",
+  "request": "{\"name\": \"get_test_job\", \"arguments\": {\"job_id\": \"8b5553752b39405cb23edba60d67f415\", \"wait_timeout\": 60}}",
+  "response": "{\"success\":true,\"message\":\"Test job status retrieved.\",\"error\":null,\"data\":{\"job_id\":\"8b5553752b39405cb23edba60d67f415\",\"status\":\"succeeded\",\"mode\":\"EditMode\",\"started_unix_ms\":1797001616297,\"finished_unix_ms\":1797001616983,\"last_update_unix_ms\":1797001616983,\"progress\":{\"completed\":3,\"total\":3,\"current_test_full_name\":null,\"current_test_started_unix_ms\":null,\"last_finished_test_full_name\":\"BenchTests.Concatenates\",\"last_finished_unix_ms\":1797001616982,\"stuck_suspected\":false,\"editor_is_focused\":true,\"run_in_background\":false,\"focus_nudge_attempts\":null,\"focus_nudge_limit\":null,\"focus_nudge_status\":null,\"blocked_reason\":null,\"failures_so_far\":[],\"failures_capped\":false},\"error\":null,\"result\":{\"mode\":\"EditMode\",\"summary\":{\"total\":3,\"passed\":3,\"failed\":0,\"skipped\":0,\"durationSeconds\":0.042356,\"resultState\":\"Passed\"},\"results\":null}},\"hint\":null}",
+  "seconds": 2.0890175099484622,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 41,
+  "resp_tokens": 248
+ }
+]

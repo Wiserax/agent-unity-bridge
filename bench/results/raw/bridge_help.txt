@@ -1,0 +1,45 @@
+usage: unity-bridge <command> [options]   (manual: UNITY-BRIDGE.md next to this tool)
+
+  open [--force]                     start the editor if it is not running, wait for the bridge
+  status                             editor state
+  refresh                            import changed files, wait for the compiler, list errors
+  run-tests EditMode|PlayMode        [--filter R] [--test NAME] [--assembly A] [--category C] [--env K=V] [--visible] [--hide-debug-console]
+  execute Namespace.Type.Method [arg] [--settle S]   call a public static editor method
+  play [--scene S] [--hide-debug-console]            enter Play mode (muted, runs in the background)
+  stop                               leave Play mode
+  screenshot PATH                    Game view to a PNG
+  screenshot PATH --camera NAME | --scene-view       render a camera or the Scene view, no Play mode needed [--size WxH]
+  screenshot PATH --angles front,side,top,iso|all [--target OBJECT|Assets/X.prefab] [--isolate] [--sheet] [--simulate S]
+                                     around an object or the scene: PATH_front.png ...; --sheet adds one labelled contact sheet
+  game-view-size WxH                 Game view rendering resolution, e.g. 1080x2316
+  open-scene SCENE                   open a scene in the editor
+  result ID                          print the result of an earlier command by id
+
+no script in the project needed (works in Play mode, no compile, no domain reload):
+  run FILE.cs [arg] | run -e 'code'  compile a C# snippet outside the editor and run it inside; yield to wait
+  state [--all]                      play state, scenes, canvases on screen, what can be clicked (first 20; --all for every one)
+  dump [OBJECT] [--depth N]          the active hierarchy with components and texts
+  texts | clickables                 every visible text / everything that can be tapped
+  tap TARGET                         click a UI element by name, path end or the text on it
+  active NAME                        true or false
+  wait CONDITION [--timeout S]       block until active:X, inactive:X, text:X, notext:X, scene:X, playing, stopped (join with ' & ')
+  timescale X                        Time.timeScale
+  console [--type error,warning,log|all] [--tail N] [--since MARK|HH:MM|5m] [--grep TEXT] [--full] [--clear]
+                                     the editor Console, repeats counted once, one stack frame each (default: errors and warnings, last 30)
+  console --mark NAME                put a marker in the Console; later: console --since NAME
+  restart [--if-slow] [--force]      close the editor and start a fresh one (cures slow domain reloads)
+  play --fast                        enter Play mode without a domain reload (not for final verification)
+
+edit what the Inspector shows (Undo, prefab overrides; prefab and asset edits are saved, a scene only with --save):
+  get OBJECT [Component[.field]]     an object's components, a component's fields, or one field (--depth N)
+  set OBJECT Component.field VALUE   e.g. set Hero Rigidbody.mass 5; set Assets/Data/X.asset hp 10 [--save]
+  add-component OBJECT TYPE | remove-component OBJECT TYPE   [--save]
+                                     OBJECT: scene name or path end, Assets/X.prefab[:Child/Path], or an asset path
+
+make the bridge better:
+  feedback "text"                    one line on what was slow, missing, wrong or confusing in the bridge
+  report [--days N]                  where the editor time went, cheap-command share, habits caught, feedback
+  hook remind | hook guard           for agent harness hooks: print the rules at session start; block direct Unity commands
+
+common: --timeout S, --json, --verbose / -v, --force (run even while a human is in Play mode or a scene is unsaved)
+project: UNITY_BRIDGE_PROJECT, else ~/.config/unity-bridge/config.json, else the Unity project around the current folder

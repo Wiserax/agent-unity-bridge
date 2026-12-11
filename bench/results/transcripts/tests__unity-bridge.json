@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "run-tests",
+  "request": "unity-bridge run-tests EditMode",
+  "response": "run-tests: ok in 3.0 s: 3 passed, 0 failed, 0 skipped of 3 in 0.1 s\n  EditMode: total 3, passed 3, failed 0, skipped 0, inconclusive 0, 0.1 s\n  results: /path/to/BenchProject/AgentBridge/results/20261211T150652258252-run-tests-a50e14-EditMode.txt\n  NUnit xml: /path/to/BenchProject/AgentBridge/results/20261211T150652258252-run-tests-a50e14-EditMode.xml",
+  "seconds": 3.240241028019227,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 7,
+  "resp_tokens": 129
+ }
+]

@@ -1,0 +1,7 @@
+Unity work here goes through `unity-bridge` (Agent-Unity Bridge; `unity-bridge --help` lists every command).
+- Never start a second Unity, never batch mode, never kill the editor: `unity-bridge open`, `restart`, `status`.
+- To look inside the running game do NOT add a driver script to the project. Use `unity-bridge state`, `dump`, `tap`, `wait "active:NAME"`, or `unity-bridge run FILE.cs [arg]`: C# compiled outside the editor in 0.5 s, run inside the game, also in Play mode, no compile, no domain reload. One `run` with `yield return Kit.Until(() => condition, seconds, "what");` does a whole check in one call.
+- A screenshot is proof, taken once when the state is known; never a way to find out where the game is.
+- What went wrong (compile errors, exceptions, warnings): `unity-bridge console`, not the Editor.log.
+- Do not change scripts in a project whose editor is in Play mode (`unity-bridge status` first).
+- When the bridge was slow, wrong or missing something: `unity-bridge feedback "what happened"`.

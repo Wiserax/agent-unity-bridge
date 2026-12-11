@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "status",
+  "request": "unity-bridge status",
+  "response": "status: ok in 0.0 s: idle\n  bridge: idle (v2.1), editor pid 644821, Unity 6000.3.13f1\n  compiling: False, importing: False, compile failed: False\n  playing: no, paused: False, Unity in front: True, muted: False\n  queue: 0, running: -, last: refresh by bench pid 649440, 14 s ago\n  open scenes: Assets/Scenes/Bench.unity\n  Game view: 691x298, domain reloads this session: 16\n  health: ok (last domain reload 1.8 s, median 1.9 s)",
+  "seconds": 0.032835388905368745,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 147
+ }
+]

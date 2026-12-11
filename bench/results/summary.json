@@ -1,0 +1,275 @@
+{
+ "context": {
+  "mcp_core": 17606,
+  "ratio_core": 15.3,
+  "bridge": 1148,
+  "bridge_with_manual": 5786,
+  "mcp_default": 29168,
+  "mcp_all": 29168,
+  "mcp_default_variant": "default tool groups (48 tools)",
+  "mcp_all_variant": "all groups (48 tools)",
+  "ratio_default": 25.4,
+  "source": "context_live.json"
+ },
+ "tasks": {
+  "state|unity-bridge": {
+   "total_tokens": 151.0,
+   "seconds": 0.04295,
+   "round_trips": 1.0,
+   "req_tokens": 4.0,
+   "resp_tokens": 147.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "state|unity-mcp": {
+   "total_tokens": 442.0,
+   "seconds": 0.0838,
+   "round_trips": 1.0,
+   "req_tokens": 12.0,
+   "resp_tokens": 430.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "hierarchy|unity-bridge": {
+   "total_tokens": 62.0,
+   "seconds": 0.0508,
+   "round_trips": 1.0,
+   "req_tokens": 4.0,
+   "resp_tokens": 58.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "hierarchy|unity-mcp": {
+   "total_tokens": 442.0,
+   "seconds": 0.14235,
+   "round_trips": 1.0,
+   "req_tokens": 18.0,
+   "resp_tokens": 424.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "read_component|unity-bridge": {
+   "total_tokens": 52.0,
+   "seconds": 0.0545,
+   "round_trips": 1.0,
+   "req_tokens": 7.0,
+   "resp_tokens": 45.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "read_component|unity-mcp": {
+   "total_tokens": 151.0,
+   "seconds": 0.19425,
+   "round_trips": 2.0,
+   "req_tokens": 37.0,
+   "resp_tokens": 114.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "set_field|unity-bridge": {
+   "total_tokens": 87.0,
+   "seconds": 0.05695,
+   "round_trips": 1.0,
+   "req_tokens": 10.0,
+   "resp_tokens": 77.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "set_field|unity-mcp": {
+   "total_tokens": 69.0,
+   "seconds": 0.15065,
+   "round_trips": 1.0,
+   "req_tokens": 42.0,
+   "resp_tokens": 27.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "add_component|unity-bridge": {
+   "total_tokens": 93.0,
+   "seconds": 0.1698,
+   "round_trips": 1.0,
+   "req_tokens": 7.0,
+   "resp_tokens": 86.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "add_component|unity-mcp": {
+   "total_tokens": 72.0,
+   "seconds": 0.17785,
+   "round_trips": 1.0,
+   "req_tokens": 30.0,
+   "resp_tokens": 42.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "create|unity-bridge": {
+   "total_tokens": 97.0,
+   "seconds": 1.2538,
+   "round_trips": 1.0,
+   "req_tokens": 68.0,
+   "resp_tokens": 29.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "create|unity-mcp": {
+   "total_tokens": 311.0,
+   "seconds": 0.31620000000000004,
+   "round_trips": 1.0,
+   "req_tokens": 48.0,
+   "resp_tokens": 263.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "snippet|unity-bridge": {
+   "total_tokens": 61.0,
+   "seconds": 1.25255,
+   "round_trips": 1.0,
+   "req_tokens": 32.0,
+   "resp_tokens": 29.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "snippet|unity-mcp": {
+   "total_tokens": 68.0,
+   "seconds": 1.7085499999999998,
+   "round_trips": 1.0,
+   "req_tokens": 46.0,
+   "resp_tokens": 22.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "screenshot|unity-bridge": {
+   "total_tokens": 95.0,
+   "seconds": 0.24285,
+   "round_trips": 1.0,
+   "req_tokens": 19.0,
+   "resp_tokens": 76.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "screenshot|unity-mcp": {
+   "total_tokens": 122.0,
+   "seconds": 0.3214,
+   "round_trips": 1.0,
+   "req_tokens": 24.0,
+   "resp_tokens": 98.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "play_wait_stop|unity-bridge": {
+   "total_tokens": 83.0,
+   "seconds": 7.10455,
+   "round_trips": 3.0,
+   "req_tokens": 19.0,
+   "resp_tokens": 64.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "play_wait_stop|unity-mcp": {
+   "total_tokens": 123.0,
+   "seconds": 7.0936,
+   "round_trips": 3.0,
+   "req_tokens": 50.0,
+   "resp_tokens": 73.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "compile_errors|unity-bridge": {
+   "total_tokens": 67.0,
+   "seconds": 5.36905,
+   "round_trips": 1.0,
+   "req_tokens": 4.0,
+   "resp_tokens": 63.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "compile_errors|unity-mcp": {
+   "total_tokens": 171.0,
+   "seconds": 4.546200000000001,
+   "round_trips": 2.0,
+   "req_tokens": 59.0,
+   "resp_tokens": 112.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "console|unity-bridge": {
+   "total_tokens": 84.0,
+   "seconds": 0.06225,
+   "round_trips": 1.0,
+   "req_tokens": 4.0,
+   "resp_tokens": 80.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "console|unity-mcp": {
+   "total_tokens": 65.0,
+   "seconds": 0.046,
+   "round_trips": 1.0,
+   "req_tokens": 26.0,
+   "resp_tokens": 39.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "tests|unity-bridge": {
+   "total_tokens": 136.0,
+   "seconds": 3.02025,
+   "round_trips": 1.0,
+   "req_tokens": 7.0,
+   "resp_tokens": 129.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "tests|unity-mcp": {
+   "total_tokens": 371.5,
+   "seconds": 2.4876,
+   "round_trips": 2.0,
+   "req_tokens": 59.0,
+   "resp_tokens": 312.5,
+   "n": 10,
+   "ok_runs": 10
+  }
+ },
+ "tasks_total_tokens": {
+  "bridge": 1068.0,
+  "mcp": 2407.5,
+  "ratio": 2.3
+ },
+ "scenario": {
+  "unity-mcp": {
+   "total_tokens": 606.0,
+   "seconds": 19.837400000000002,
+   "round_trips": 9.0,
+   "req_tokens": 193.0,
+   "resp_tokens": 413.0,
+   "n": 10,
+   "ok_runs": 10
+  },
+  "unity-bridge": {
+   "total_tokens": 341.0,
+   "seconds": 18.22985,
+   "round_trips": 7.0,
+   "req_tokens": 55.0,
+   "resp_tokens": 286.0,
+   "n": 10,
+   "ok_runs": 10
+  }
+ },
+ "coldstart": {
+  "unity-bridge|process start to first answer (status)": {
+   "median": 0.0456,
+   "n": 10
+  },
+  "unity-mcp|server spawn + initialize": {
+   "median": 1.73105,
+   "n": 10
+  },
+  "unity-mcp|+ tools/list": {
+   "median": 1.9118,
+   "n": 10
+  },
+  "unity-mcp|process start to first answer (editor/state)": {
+   "median": 2.04615,
+   "n": 10
+  }
+ }
+}

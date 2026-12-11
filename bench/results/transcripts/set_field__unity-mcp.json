@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-mcp",
+  "action": "manage_components:set_property",
+  "request": "{\"name\": \"manage_components\", \"arguments\": {\"action\": \"set_property\", \"target\": \"Player\", \"component_type\": \"Mover\", \"property\": \"speed\", \"value\": 2}}",
+  "response": "{\"success\":true,\"message\":\"Properties set on component 'Mover' on 'Player'.\",\"data\":{\"instanceID\":25198}}",
+  "seconds": 0.11790569603908807,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 42,
+  "resp_tokens": 27
+ }
+]

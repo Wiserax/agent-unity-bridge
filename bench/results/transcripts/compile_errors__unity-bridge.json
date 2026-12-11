@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "unity-bridge",
+  "action": "refresh",
+  "request": "unity-bridge refresh",
+  "response": "refresh: failed in 3.5 s (queued 1.1 s): scripts compiled with errors\n  compiled: True, errors: 1, warnings in this compile: 0\n  error Assets/Scripts/Broken.cs(3,17): error CS1525: Invalid expression term ';'",
+  "seconds": 4.637571774073876,
+  "ok": true,
+  "image_bytes": 0,
+  "image_size": "",
+  "req_tokens": 4,
+  "resp_tokens": 63
+ }
+]
