@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="586" viewBox="0 0 840 586" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Where the bridge uses fewer tokens per task</title>
+<desc id="d">Median of 10 runs; request + response, o200k_base tokenizer; each tool's documented route. List scene hierarchy: 62 vs 442; Create an object: 97 vs 311; Read editor state: 151 vs 442; Find object, read component: 52 vs 151; Run EditMode tests: 136 vs 372; Recompile, get errors: 67 vs 171; Play, wait for condition, stop: 83 vs 123; Camera screenshot (file): 95 vs 122; Run a C# snippet: 61 vs 68</desc>
+<text x="20.0" y="30.0" font-size="17" font-weight="600" fill="#efefef" text-anchor="start">Where the bridge uses fewer tokens per task</text>
+<text x="20.0" y="52.0" font-size="12.5" font-weight="400" fill="#9c9c9c" text-anchor="start">Median of 10 runs; request + response, o200k_base tokenizer; each tool's documented route</text>
+<rect x="20" y="67" width="10" height="10" rx="2" fill="#338ced"/>
+<text x="36.0" y="76.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="start">Agent-Unity Bridge (CLI)</text>
+<rect x="230.8" y="67" width="10" height="10" rx="2" fill="#e76624" fill-opacity="0.45"/>
+<text x="246.8" y="76.0" font-size="12" font-weight="400" fill="#9c9c9c" text-anchor="start">unity-mcp (MCP server)</text>
+<line x1="230.0" y1="86.0" x2="230.0" y2="454.0" stroke="#30363d" stroke-width="1"/>
+<text x="218.0" y="109.0" font-size="13" font-weight="400" fill="#efefef" text-anchor="end">List scene hierarchy</text>
+<path d="M230.0,92.0 h52.1 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-52.1 z" fill="#338ced"/>
+<text x="292.1" y="102.5" font-size="11.5" font-weight="600" fill="#efefef" text-anchor="start">62</text>
+<path d="M230.0,107.0 h396.0 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-396.0 z" fill="#e76624" fill-opacity="0.45"/>
+<text x="636.0" y="117.5" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="start">442</text>
+<text x="820.0" y="111.0" font-size="14" font-weight="700" fill="#338ced" text-anchor="end">7.1x fewer</text>
+<text x="218.0" y="155.0" font-size="13" font-weight="400" fill="#efefef" text-anchor="end">Create an object</text>
+<path d="M230.0,138.0 h83.8 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-83.8 z" fill="#338ced"/>
+<text x="323.8" y="148.5" font-size="11.5" font-weight="600" fill="#efefef" text-anchor="start">97</text>
+<path d="M230.0,153.0 h277.4 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-277.4 z" fill="#e76624" fill-opacity="0.45"/>
+<text x="517.4" y="163.5" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="start">311</text>
+<text x="820.0" y="157.0" font-size="14" font-weight="700" fill="#338ced" text-anchor="end">3.2x fewer</text>
+<text x="218.0" y="201.0" font-size="13" font-weight="400" fill="#efefef" text-anchor="end">Read editor state</text>
+<path d="M230.0,184.0 h132.7 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-132.7 z" fill="#338ced"/>
+<text x="372.7" y="194.5" font-size="11.5" font-weight="600" fill="#efefef" text-anchor="start">151</text>
+<path d="M230.0,199.0 h396.0 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-396.0 z" fill="#e76624" fill-opacity="0.45"/>
+<text x="636.0" y="209.5" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="start">442</text>
+<text x="820.0" y="203.0" font-size="14" font-weight="700" fill="#338ced" text-anchor="end">2.9x fewer</text>
+<text x="218.0" y="247.0" font-size="13" font-weight="400" fill="#efefef" text-anchor="end">Find object, read component</text>
+<path d="M230.0,230.0 h43.1 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-43.1 z" fill="#338ced"/>
+<text x="283.1" y="240.5" font-size="11.5" font-weight="600" fill="#efefef" text-anchor="start">52</text>
+<path d="M230.0,245.0 h132.7 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-132.7 z" fill="#e76624" fill-opacity="0.45"/>
+<text x="372.7" y="255.5" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="start">151</text>
+<text x="820.0" y="249.0" font-size="14" font-weight="700" fill="#338ced" text-anchor="end">2.9x fewer</text>
+<text x="218.0" y="293.0" font-size="13" font-weight="400" fill="#efefef" text-anchor="end">Run EditMode tests</text>
+<path d="M230.0,276.0 h119.1 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-119.1 z" fill="#338ced"/>
+<text x="359.1" y="286.5" font-size="11.5" font-weight="600" fill="#efefef" text-anchor="start">136</text>
+<path d="M230.0,291.0 h332.2 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-332.2 z" fill="#e76624" fill-opacity="0.45"/>
+<text x="572.2" y="301.5" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="start">372</text>
+<text x="820.0" y="295.0" font-size="14" font-weight="700" fill="#338ced" text-anchor="end">2.7x fewer</text>
+<text x="218.0" y="339.0" font-size="13" font-weight="400" fill="#efefef" text-anchor="end">Recompile, get errors</text>
+<path d="M230.0,322.0 h56.6 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-56.6 z" fill="#338ced"/>
+<text x="296.6" y="332.5" font-size="11.5" font-weight="600" fill="#efefef" text-anchor="start">67</text>
+<path d="M230.0,337.0 h150.8 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-150.8 z" fill="#e76624" fill-opacity="0.45"/>
+<text x="390.8" y="347.5" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="start">171</text>
+<text x="820.0" y="341.0" font-size="14" font-weight="700" fill="#338ced" text-anchor="end">2.6x fewer</text>
+<text x="218.0" y="385.0" font-size="13" font-weight="400" fill="#efefef" text-anchor="end">Play, wait for condition, stop</text>
+<path d="M230.0,368.0 h71.1 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-71.1 z" fill="#338ced"/>
+<text x="311.1" y="378.5" font-size="11.5" font-weight="600" fill="#efefef" text-anchor="start">83</text>
+<path d="M230.0,383.0 h107.3 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-107.3 z" fill="#e76624" fill-opacity="0.45"/>
+<text x="347.3" y="393.5" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="start">123</text>
+<text x="820.0" y="387.0" font-size="14" font-weight="700" fill="#338ced" text-anchor="end">1.5x fewer</text>
+<text x="218.0" y="431.0" font-size="13" font-weight="400" fill="#efefef" text-anchor="end">Camera screenshot (file)</text>
+<path d="M230.0,414.0 h82.0 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-82.0 z" fill="#338ced"/>
+<text x="322.0" y="424.5" font-size="11.5" font-weight="600" fill="#efefef" text-anchor="start">95</text>
+<path d="M230.0,429.0 h106.4 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-106.4 z" fill="#e76624" fill-opacity="0.45"/>
+<text x="346.4" y="439.5" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="start">122</text>
+<text x="820.0" y="433.0" font-size="14" font-weight="700" fill="#338ced" text-anchor="end">1.3x fewer</text>
+<line x1="20.0" y1="462.0" x2="820.0" y2="462.0" stroke="#30363d" stroke-width="1"/>
+<text x="20.0" y="482.0" font-size="12" font-weight="600" fill="#9c9c9c" text-anchor="start">About equal (within 15%)</text>
+<line x1="230.0" y1="488.0" x2="230.0" y2="534.0" stroke="#30363d" stroke-width="1"/>
+<text x="218.0" y="511.0" font-size="13" font-weight="400" fill="#efefef" text-anchor="end">Run a C# snippet</text>
+<path d="M230.0,494.0 h51.2 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-51.2 z" fill="#338ced"/>
+<text x="291.2" y="504.5" font-size="11.5" font-weight="600" fill="#efefef" text-anchor="start">61</text>
+<path d="M230.0,509.0 h57.5 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-57.5 z" fill="#e76624" fill-opacity="0.45"/>
+<text x="297.5" y="519.5" font-size="11.5" font-weight="400" fill="#9c9c9c" text-anchor="start">68</text>
+<text x="820.0" y="513.0" font-size="12.5" font-weight="600" fill="#9c9c9c" text-anchor="end">about equal</text>
+<text x="20.0" y="570.0" font-size="11" font-weight="400" fill="#9c9c9c" text-anchor="start">Not shown: tasks where unity-mcp used fewer tokens. All twelve: bench/RESULTS.md. Source: bench/results/tasks_runs.csv.</text>
+</svg>

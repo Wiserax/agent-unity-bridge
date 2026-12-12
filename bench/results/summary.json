@@ -11,6 +11,32 @@
   "ratio_default": 25.4,
   "source": "context_live.json"
  },
+ "charts": {
+  "faster": [
+   "read_component",
+   "hierarchy",
+   "set_field",
+   "state",
+   "snippet",
+   "screenshot"
+  ],
+  "faster_similar": [
+   "add_component"
+  ],
+  "fewer_tokens": [
+   "hierarchy",
+   "create",
+   "state",
+   "read_component",
+   "tests",
+   "compile_errors",
+   "play_wait_stop",
+   "screenshot"
+  ],
+  "fewer_tokens_similar": [
+   "snippet"
+  ]
+ },
  "tasks": {
   "state|unity-bridge": {
    "total_tokens": 151.0,

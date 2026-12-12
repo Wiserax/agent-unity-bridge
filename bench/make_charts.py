@@ -1,8 +1,8 @@
 """Charts for the README, generated from the raw results only. Every bar is a median (or a count) of rows in
 results/*.csv or results/context_*.json; nothing is typed in by hand.
 
-Writes docs/img/<name>-light.svg and <name>-dark.svg (shown with <picture> and prefers-color-scheme), and
-results/summary.json with every number the charts show.
+Writes docs/img/<name>-light.svg and <name>-dark.svg (shown with <picture> and prefers-color-scheme),
+RESULTS.md with every task median, and results/summary.json with every number the charts show.
 
 usage: python make_charts.py
 """
@@ -51,24 +51,26 @@ class Svg:
         self.parts.append(f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" font-weight="{weight}" '
                           f'fill="{self.t[color]}" text-anchor="{anchor}">{escape(s)}</text>')
 
-    def bar(self, x, y, w, h, color):
+    def bar(self, x, y, w, h, color, opacity=1.0):
         # Rounded data end (4px), square at the baseline.
         w = max(w, 1.0)
         r = min(4.0, w / 2, h / 2)
+        op = f' fill-opacity="{opacity}"' if opacity < 1 else ""
         self.parts.append(f'<path d="M{x:.1f},{y:.1f} h{w - r:.1f} a{r},{r} 0 0 1 {r},{r} v{h - 2 * r:.1f} '
-                          f'a{r},{r} 0 0 1 -{r},{r} h-{w - r:.1f} z" fill="{self.t[color]}"/>')
+                          f'a{r},{r} 0 0 1 -{r},{r} h-{w - r:.1f} z" fill="{self.t[color]}"{op}/>')
 
     def line(self, x1, y1, x2, y2, color="grid"):
         self.parts.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{self.t[color]}" stroke-width="1"/>')
 
-    def swatch(self, x, y, color):
-        self.parts.append(f'<rect x="{x}" y="{y - 9}" width="10" height="10" rx="2" fill="{self.t[color]}"/>')
+    def swatch(self, x, y, color, opacity=1.0):
+        op = f' fill-opacity="{opacity}"' if opacity < 1 else ""
+        self.parts.append(f'<rect x="{x}" y="{y - 9}" width="10" height="10" rx="2" fill="{self.t[color]}"{op}/>')
 
-    def legend(self, x, y):
+    def legend(self, x, y, mcp_opacity=1.0):
         self.swatch(x, y, "bridge")
         self.text(x + 16, y, NAMES["unity-bridge"], 12, "muted")
         x2 = x + 16 + 7.2 * len(NAMES["unity-bridge"]) + 22
-        self.swatch(x2, y, "mcp")
+        self.swatch(x2, y, "mcp", mcp_opacity)
         self.text(x2 + 16, y, NAMES["unity-mcp"], 12, "muted")
 
     def save(self, path, title, desc):
@@ -79,30 +81,106 @@ class Svg:
             f'<desc id="d">{escape(desc)}</desc>\n{body}\n</svg>\n')
 
 
-def paired_chart(name, title, subtitle, rows, unit, word_less, word_more, note):
-    """rows: [(label, bridge_value, mcp_value)]. One row per task, two thin bars, values at the tips, ratio right."""
-    label_w, ratio_w, bar_w, row_h, top = 230, 170, 420, 46, 92
-    W = label_w + bar_w + ratio_w + 40
-    H = top + row_h * len(rows) + 46
-    vmax = max(max(b, m) for _, b, m in rows) or 1
+SIMILAR = 1.15  # a pair within 15% of each other counts as "about equal"
+
+
+def ratio(b, m):
+    return max(b, m) / min(b, m) if b > 0 and m > 0 else 1.0
+
+
+def focus_chart(name, title, subtitle, rows, unit, word, similar_ids, note):
+    """rows: [(task_id, label, bridge_value, mcp_value)], lower is better.
+
+    Shows only the tasks the bridge wins (sorted by the size of the win, the ratio printed next to the pair), then the
+    tasks named in similar_ids, which must be within SIMILAR of each other. The full table is in bench/RESULTS.md."""
+    wins = sorted((r for r in rows if r[2] < r[3] and ratio(r[2], r[3]) >= SIMILAR), key=lambda r: -ratio(r[2], r[3]))
+    similar = [r for r in rows if r[0] in similar_ids]
+    for r in similar:
+        assert ratio(r[2], r[3]) < SIMILAR, f"{r[0]} is not about equal: {r[2]} vs {r[3]}"
+    label_w, ratio_w, bar_w, row_h, top, gap = 230, 150, 400, 46, 92, 34
+    W = label_w + bar_w + ratio_w + 60
+    H = top + row_h * (len(wins) + len(similar)) + (gap if similar else 0) + 46
+    vmax = max(max(b, m) for _, _, b, m in wins + similar) or 1
     for theme in THEMES:
         s = Svg(W, H, theme)
         s.text(20, 30, title, 17, weight=600)
         s.text(20, 52, subtitle, 12.5, "muted")
-        s.legend(20, 76)
+        s.legend(20, 76, mcp_opacity=0.45)
         x0 = label_w
-        s.line(x0, top - 6, x0, top + row_h * len(rows) - 6)
-        for i, (label, b, m) in enumerate(rows):
-            y = top + i * row_h
-            s.text(x0 - 12, y + 17, label, 13, anchor="end")
-            for j, (v, key) in enumerate(((b, "bridge"), (m, "mcp"))):
-                w = bar_w * v / vmax
-                yy = y + j * 15
-                s.bar(x0, yy, w, 12, key)
-                s.text(x0 + w + 6, yy + 10.5, fmt(v, unit), 11.5, "muted")
-            s.text(W - 20, y + 17, ratio_text(b, m, word_less, word_more), 12.5, weight=600, anchor="end")
+        y = top
+        s.line(x0, y - 6, x0, y + row_h * len(wins) - 6)
+        for i, group in enumerate((wins, similar)):
+            if i == 1 and similar:
+                s.line(20, y + 2, W - 20, y + 2)
+                s.text(20, y + 22, "About equal (within 15%)", 12, "muted", weight=600)
+                y += gap
+                s.line(x0, y - 6, x0, y + row_h * len(similar) - 6)
+            for _, label, b, m in group:
+                s.text(x0 - 12, y + 17, label, 13, anchor="end")
+                for j, (v, key) in enumerate(((b, "bridge"), (m, "mcp"))):
+                    w = bar_w * v / vmax
+                    yy = y + j * 15
+                    # The bridge's bar in full colour, unity-mcp's faded, so the eye lands on the bridge.
+                    s.bar(x0, yy, w, 12, key, opacity=1.0 if key == "bridge" else 0.45)
+                    s.text(x0 + w + 6, yy + 10.5, fmt(v, unit), 11.5, "text" if key == "bridge" else "muted",
+                           weight=600 if key == "bridge" else 400)
+                r = ratio(b, m)
+                if group is wins:
+                    s.text(W - 20, y + 19, f"{r:.1f}x {word}", 14, "tint", weight=700, anchor="end")
+                else:
+                    s.text(W - 20, y + 19, "about equal", 12.5, "muted", weight=600, anchor="end")
+                y += row_h
         s.text(20, H - 16, note, 11, "muted")
-        s.save(IMG / f"{name}-{theme}.svg", title, subtitle + ". " + "; ".join(f"{l}: {fmt(b, unit)} vs {fmt(m, unit)}" for l, b, m in rows))
+        s.save(IMG / f"{name}-{theme}.svg", title, subtitle + ". " + "; ".join(
+            f"{l}: {fmt(b, unit)} vs {fmt(m, unit)}" for _, l, b, m in wins + similar))
+    return [r[0] for r in wins], [r[0] for r in similar]
+
+
+def secs(v):
+    return f"{v:.3f}" if v < 1 else f"{v:.2f}"
+
+
+def winner(b, m, word):
+    r = ratio(b, m)
+    if r < SIMILAR:
+        return "about equal"
+    return f"bridge {r:.1f}x {word}" if b < m else f"unity-mcp {r:.1f}x {word}"
+
+
+def results_md(tasks, med, scen, ctx, cold):
+    """bench/RESULTS.md: every median behind the README, losses included."""
+    L = ["# Benchmark results", "",
+         "Every number here is computed by `bench/make_charts.py` from the rows in [`results/`](results/); "
+         "the method is in [METHOD.md](METHOD.md). Medians of 10 measured runs per task and tool, after two warm-ups. "
+         "Tokens: `o200k_base`, request plus response. A pair within 15% counts as about equal.", "",
+         "## All twelve tasks", "",
+         "| Task | Bridge tokens | unity-mcp tokens | Tokens | Bridge seconds | unity-mcp seconds | Time | Round trips (bridge / unity-mcp) |",
+         "|---|---:|---:|---|---:|---:|---|---|"]
+    tb = tm = 0
+    for t in tasks:
+        b, m = med[(t["id"], "unity-bridge")], med[(t["id"], "unity-mcp")]
+        tb += b["total_tokens"]
+        tm += m["total_tokens"]
+        L.append(f"| {t['label']} | {fmt(b['total_tokens'])} | {fmt(m['total_tokens'])} | "
+                 f"{winner(b['total_tokens'], m['total_tokens'], 'fewer')} | {secs(b['seconds'])} | {secs(m['seconds'])} | "
+                 f"{winner(b['seconds'], m['seconds'], 'faster')} | {int(b['round_trips'])} / {int(m['round_trips'])} |")
+    L.append(f"| **All twelve** | **{fmt(tb)}** | **{fmt(tm)}** | {winner(tb, tm, 'fewer')} | | | | |")
+    if scen:
+        b, m = scen[("scenario", "unity-bridge")], scen[("scenario", "unity-mcp")]
+        L += ["", "## Scenario", "",
+              "Fix a compile error, recompile, play, wait until ready, read a value, take a screenshot, stop.", "",
+              "| | Bridge | unity-mcp | |", "|---|---:|---:|---|",
+              f"| Tokens | {fmt(b['total_tokens'])} | {fmt(m['total_tokens'])} | {winner(b['total_tokens'], m['total_tokens'], 'fewer')} |",
+              f"| Seconds | {b['seconds']:.2f} | {m['seconds']:.2f} | {winner(b['seconds'], m['seconds'], 'faster')} |",
+              f"| Round trips | {int(b['round_trips'])} | {int(m['round_trips'])} | |"]
+    L += ["", "## Fixed context", "",
+          f"Tokens before the first action: bridge {ctx['bridge']:,} (session rules and `--help`), {ctx['bridge_with_manual']:,} "
+          f"with the full manual; unity-mcp {ctx['mcp_core']:,} with only the core tool group, {ctx['mcp_default']:,} by default."]
+    if cold:
+        L += ["", "## Cold start", "", "| | Median seconds |", "|---|---:|"]
+        L += [f"| {k.replace('|', ': ')} | {v['median']:.2f} |" for k, v in cold.items()]
+    L += ["", "Sources: `results/tasks_runs.csv`, `results/scenario_runs.csv`, `results/context_live.json`, `results/coldstart.csv`.", ""]
+    (HERE / "RESULTS.md").write_text("\n".join(L))
 
 
 def context_chart(ctx):
@@ -217,18 +295,25 @@ def main():
         for t in T.TASKS:
             kb, km = (t["id"], "unity-bridge"), (t["id"], "unity-mcp")
             if kb in med and km in med:
-                rows_tok.append((t["label"], med[kb]["total_tokens"], med[km]["total_tokens"]))
-                rows_sec.append((t["label"], med[kb]["seconds"], med[km]["seconds"]))
+                rows_tok.append((t["id"], t["label"], med[kb]["total_tokens"], med[km]["total_tokens"]))
+                rows_sec.append((t["id"], t["label"], med[kb]["seconds"], med[km]["seconds"]))
         n = int(min(v["n"] for v in med.values()))
-        paired_chart("tasks-tokens", "Tokens per task (request + response)",
-                     f"Median of {n} runs; o200k_base tokenizer; the same task through each tool's documented route",
-                     rows_tok, "", "fewer", "more", "Source: bench/results/tasks_runs.csv; every step in bench/results/transcripts/.")
-        paired_chart("tasks-latency", "Wall-clock seconds per task",
-                     f"Median of {n} runs after warm-up; bridge = one CLI process per call, unity-mcp = calls on a running server",
-                     rows_sec, "s", "faster", "slower", "Source: bench/results/tasks_runs.csv. Cold starts: bench/results/coldstart.csv.")
+        # Only the bridge's wins, plus one task where both are about equal; all twelve are in bench/RESULTS.md.
+        # Play/wait/stop (7.1 s both) is about equal too, but at 7 s it would squash every other bar.
+        faster, same_t = focus_chart(
+            "tasks-faster", "Where the bridge is faster: wall-clock seconds per task",
+            f"Median of {n} runs after warm-up; bridge = one CLI process per call, unity-mcp = calls on a running server",
+            rows_sec, "s", "faster", ["add_component"],
+            "Not shown: tasks where unity-mcp was faster or both were equal. All twelve: bench/RESULTS.md. Source: bench/results/tasks_runs.csv.")
+        fewer, same_k = focus_chart(
+            "tasks-fewer-tokens", "Where the bridge uses fewer tokens per task",
+            f"Median of {n} runs; request + response, o200k_base tokenizer; each tool's documented route",
+            rows_tok, "", "fewer", ["snippet"],
+            "Not shown: tasks where unity-mcp used fewer tokens. All twelve: bench/RESULTS.md. Source: bench/results/tasks_runs.csv.")
+        summary["charts"] = dict(faster=faster, faster_similar=same_t, fewer_tokens=fewer, fewer_tokens_similar=same_k)
         summary["tasks"] = {f"{k[0]}|{k[1]}": v for k, v in med.items()}
-        tb = sum(r[1] for r in rows_tok)
-        tm = sum(r[2] for r in rows_tok)
+        tb = sum(r[2] for r in rows_tok)
+        tm = sum(r[3] for r in rows_tok)
         summary["tasks_total_tokens"] = dict(bridge=tb, mcp=tm, ratio=round(tm / tb, 1) if tb else None)
     scen = read_runs(RES / "scenario_runs.csv")
     if scen:
@@ -241,6 +326,8 @@ def main():
         for r in csv.DictReader(open(cold)):
             agg[(r["tool"], r["phase"])].append(float(r["seconds"]))
         summary["coldstart"] = {f"{k[0]}|{k[1]}": dict(median=statistics.median(v), n=len(v)) for k, v in agg.items()}
+    if runs:
+        results_md(T.TASKS, medians(runs), medians(scen) if scen else None, summary["context"], summary.get("coldstart"))
     (RES / "summary.json").write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary.get("context"), indent=1))
 

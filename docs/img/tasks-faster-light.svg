@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="494" viewBox="0 0 840 494" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Where the bridge is faster: wall-clock seconds per task</title>
+<desc id="d">Median of 10 runs after warm-up; bridge = one CLI process per call, unity-mcp = calls on a running server. Find object, read component: 0.05 s vs 0.19 s; List scene hierarchy: 0.05 s vs 0.14 s; Set a serialized field: 0.06 s vs 0.15 s; Read editor state: 0.04 s vs 0.08 s; Run a C# snippet: 1.25 s vs 1.71 s; Camera screenshot (file): 0.24 s vs 0.32 s; Add a component: 0.17 s vs 0.18 s</desc>
+<text x="20.0" y="30.0" font-size="17" font-weight="600" fill="#191919" text-anchor="start">Where the bridge is faster: wall-clock seconds per task</text>
+<text x="20.0" y="52.0" font-size="12.5" font-weight="400" fill="#666666" text-anchor="start">Median of 10 runs after warm-up; bridge = one CLI process per call, unity-mcp = calls on a running server</text>
+<rect x="20" y="67" width="10" height="10" rx="2" fill="#257de0"/>
+<text x="36.0" y="76.0" font-size="12" font-weight="400" fill="#666666" text-anchor="start">Agent-Unity Bridge (CLI)</text>
+<rect x="230.8" y="67" width="10" height="10" rx="2" fill="#f47230" fill-opacity="0.45"/>
+<text x="246.8" y="76.0" font-size="12" font-weight="400" fill="#666666" text-anchor="start">unity-mcp (MCP server)</text>
+<line x1="230.0" y1="86.0" x2="230.0" y2="362.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="218.0" y="109.0" font-size="13" font-weight="400" fill="#191919" text-anchor="end">Find object, read component</text>
+<path d="M230.0,92.0 h8.8 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-8.8 z" fill="#257de0"/>
+<text x="248.8" y="102.5" font-size="11.5" font-weight="600" fill="#191919" text-anchor="start">0.05 s</text>
+<path d="M230.0,107.0 h41.5 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-41.5 z" fill="#f47230" fill-opacity="0.45"/>
+<text x="281.5" y="117.5" font-size="11.5" font-weight="400" fill="#666666" text-anchor="start">0.19 s</text>
+<text x="820.0" y="111.0" font-size="14" font-weight="700" fill="#257de0" text-anchor="end">3.6x faster</text>
+<text x="218.0" y="155.0" font-size="13" font-weight="400" fill="#191919" text-anchor="end">List scene hierarchy</text>
+<path d="M230.0,138.0 h7.9 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-7.9 z" fill="#257de0"/>
+<text x="247.9" y="148.5" font-size="11.5" font-weight="600" fill="#191919" text-anchor="start">0.05 s</text>
+<path d="M230.0,153.0 h29.3 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-29.3 z" fill="#f47230" fill-opacity="0.45"/>
+<text x="269.3" y="163.5" font-size="11.5" font-weight="400" fill="#666666" text-anchor="start">0.14 s</text>
+<text x="820.0" y="157.0" font-size="14" font-weight="700" fill="#257de0" text-anchor="end">2.8x faster</text>
+<text x="218.0" y="201.0" font-size="13" font-weight="400" fill="#191919" text-anchor="end">Set a serialized field</text>
+<path d="M230.0,184.0 h9.3 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-9.3 z" fill="#257de0"/>
+<text x="249.3" y="194.5" font-size="11.5" font-weight="600" fill="#191919" text-anchor="start">0.06 s</text>
+<path d="M230.0,199.0 h31.3 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-31.3 z" fill="#f47230" fill-opacity="0.45"/>
+<text x="271.3" y="209.5" font-size="11.5" font-weight="400" fill="#666666" text-anchor="start">0.15 s</text>
+<text x="820.0" y="203.0" font-size="14" font-weight="700" fill="#257de0" text-anchor="end">2.6x faster</text>
+<text x="218.0" y="247.0" font-size="13" font-weight="400" fill="#191919" text-anchor="end">Read editor state</text>
+<path d="M230.0,230.0 h6.1 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-6.1 z" fill="#257de0"/>
+<text x="246.1" y="240.5" font-size="11.5" font-weight="600" fill="#191919" text-anchor="start">0.04 s</text>
+<path d="M230.0,245.0 h15.6 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-15.6 z" fill="#f47230" fill-opacity="0.45"/>
+<text x="255.6" y="255.5" font-size="11.5" font-weight="400" fill="#666666" text-anchor="start">0.08 s</text>
+<text x="820.0" y="249.0" font-size="14" font-weight="700" fill="#257de0" text-anchor="end">2.0x faster</text>
+<text x="218.0" y="293.0" font-size="13" font-weight="400" fill="#191919" text-anchor="end">Run a C# snippet</text>
+<path d="M230.0,276.0 h289.2 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-289.2 z" fill="#257de0"/>
+<text x="529.2" y="286.5" font-size="11.5" font-weight="600" fill="#191919" text-anchor="start">1.25 s</text>
+<path d="M230.0,291.0 h396.0 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-396.0 z" fill="#f47230" fill-opacity="0.45"/>
+<text x="636.0" y="301.5" font-size="11.5" font-weight="400" fill="#666666" text-anchor="start">1.71 s</text>
+<text x="820.0" y="295.0" font-size="14" font-weight="700" fill="#257de0" text-anchor="end">1.4x faster</text>
+<text x="218.0" y="339.0" font-size="13" font-weight="400" fill="#191919" text-anchor="end">Camera screenshot (file)</text>
+<path d="M230.0,322.0 h52.9 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-52.9 z" fill="#257de0"/>
+<text x="292.9" y="332.5" font-size="11.5" font-weight="600" fill="#191919" text-anchor="start">0.24 s</text>
+<path d="M230.0,337.0 h71.2 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-71.2 z" fill="#f47230" fill-opacity="0.45"/>
+<text x="311.2" y="347.5" font-size="11.5" font-weight="400" fill="#666666" text-anchor="start">0.32 s</text>
+<text x="820.0" y="341.0" font-size="14" font-weight="700" fill="#257de0" text-anchor="end">1.3x faster</text>
+<line x1="20.0" y1="370.0" x2="820.0" y2="370.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="20.0" y="390.0" font-size="12" font-weight="600" fill="#666666" text-anchor="start">About equal (within 15%)</text>
+<line x1="230.0" y1="396.0" x2="230.0" y2="442.0" stroke="#e4e4e4" stroke-width="1"/>
+<text x="218.0" y="419.0" font-size="13" font-weight="400" fill="#191919" text-anchor="end">Add a component</text>
+<path d="M230.0,402.0 h35.8 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-35.8 z" fill="#257de0"/>
+<text x="275.8" y="412.5" font-size="11.5" font-weight="600" fill="#191919" text-anchor="start">0.17 s</text>
+<path d="M230.0,417.0 h37.6 a4.0,4.0 0 0 1 4.0,4.0 v4.0 a4.0,4.0 0 0 1 -4.0,4.0 h-37.6 z" fill="#f47230" fill-opacity="0.45"/>
+<text x="277.6" y="427.5" font-size="11.5" font-weight="400" fill="#666666" text-anchor="start">0.18 s</text>
+<text x="820.0" y="421.0" font-size="12.5" font-weight="600" fill="#666666" text-anchor="end">about equal</text>
+<text x="20.0" y="478.0" font-size="11" font-weight="400" fill="#666666" text-anchor="start">Not shown: tasks where unity-mcp was faster or both were equal. All twelve: bench/RESULTS.md. Source: bench/results/tasks_runs.csv.</text>
+</svg>
