@@ -1,0 +1,329 @@
+# T1 meta: hero gacha and the features behind the production Remote Config flags, on the dev build (lane L2).
+# State is set through the development backend's gacha commands (HeroGachaCommands.cs, via the `gacha` step), then
+# the real UI is checked. A `gacha` step passes even when the backend answers "refused": every one is followed by
+# `expect notlogged:refused:` (the answer is logged as "[DeviceBridge] gacha CMD: ANSWER", DeviceBridgeSmoke.StartGacha).
+# Origin of M01-M08: smoke_15dec.steps A1-A8. Rows marked LABEL? use object names not yet seen on a device: if the tap
+# fails, the step prints the near matches; fix the label in this file and rerun (the first attempt stays recorded).
+include lib104.steps
+
+set HERO TITANBANE
+# Battle Pass rotation: BattlePassRotation.rc gives season index 9 for 2026-12.
+set BP_SEASON 9
+# Paid chest of an account with no trusted country: HeroGachaRegionConfig.unknownCountryPaidChests (committed false:
+# RegionRestricted). If studio-ee reports the dev value true, run with UNKNOWN_OPEN_STATUS=Ok.
+set UNKNOWN_OPEN_STATUS RegionRestricted
+
+# Must run first on a lane whose account came from T0-04 (auto-enrolled, no country yet).
+row M17 "auto-enrolled account without a trusted country: a paid chest follows unknownCountryPaidChests"
+  call menu_clear
+  mark
+  gacha add_gems 5000
+  expect notlogged:refused:
+  mark
+  gacha open basic 1 shop
+  expect logged:shop: $UNKNOWN_OPEN_STATUS
+  call dismiss_chest_reveal
+  call menu_clear
+  dump
+  shot menu "menu after the paid chest attempt"
+  finally call dismiss_chest_reveal
+row end
+
+row M00 "setup: trusted country KZ, gems and coins for the meta rows"
+  call enrol_kz
+  mark
+  gacha add_gems 20000
+  gacha add_coins 50000
+  expect notlogged:refused:
+  wait v:gems>=20000 10
+  shot setup "KZ enrolled, gems and coins set"
+row end
+
+row M01 "hero grid: frame in rarity colour, green bar only on ready heroes"
+  call menu_clear
+  mark
+  gacha make_ready $HERO
+  expect notlogged:refused:
+  inventory
+  wait check:grid_rarity 10
+  check grid_rarity
+  shot grid "frames grey / blue / purple / gold by rarity; green bar only on READY heroes"
+row end
+
+row M02 "hero page: rarity pill colour, word inside, clear of Favourite"
+  call menu_clear
+  inventory
+  hero owned
+  wait active:Rarity Pill 5
+  check page_rarity
+  ui "Rarity Pill"
+  expect nooverlap:Rarity Pill,Favourite hero
+  shot page "rarity pill in the tile's colour, word inside, not on Favourite"
+row end
+
+row M03 "style chip tap only selects; main button Buy + price; Preview tag whole (T14)"
+  call menu_clear
+  inventory
+  hero styled
+  let HERO_S hero
+  let STYLE hero_style
+  mark
+  gacha unlock_hero $HERO_S
+  gacha remove_style $STYLE
+  expect notlogged:refused:
+  inventory close
+  inventory
+  hero $HERO_S
+  wait v:styles>=2 10
+  let WORN style_equipped
+  style unowned
+  wait v:style_action=Buy 5
+  expect v:style_equipped=$WORN
+  expect v:style_selected!=$WORN
+  expect v:style_button=Buy
+  check style_preview
+  ui "Preview tag 1"
+  shot try_on "chip selected and previewed, main button Buy + gem price, Preview tag whole"
+row end
+
+row M04 "buy a style: Equipped, then back to Upgrade; chip checked (T14)"
+  call menu_clear
+  inventory
+  hero styled
+  let HERO_S hero
+  let STYLE hero_style
+  mark
+  gacha unlock_hero $HERO_S
+  gacha remove_style $STYLE
+  expect notlogged:refused:
+  inventory close
+  inventory
+  hero $HERO_S
+  style unowned
+  wait v:style_action=Buy 5
+  let GEMS gems
+  style action
+  wait v:style_action=Equipped 20
+  shot equipped "button says Equipped"
+  wait v:style_action=None 10
+  check style_worn
+  expect v:style_kind=Owned
+  expect v:hero_style_owned=true
+  expect v:gems<$GEMS
+  shot after "button back to Upgrade, chip with the check"
+row end
+
+row M05 "tap a bought, not worn style: Equip, worn after the tap (T14)"
+  call menu_clear
+  inventory
+  hero styled
+  let HERO_S hero
+  let STYLE hero_style
+  mark
+  gacha unlock_hero $HERO_S
+  gacha grant_style $STYLE
+  expect notlogged:refused:
+  inventory close
+  inventory
+  hero $HERO_S
+  style default
+  if v:style_action=Equip then style action
+  wait check:style_worn 20
+  style owned
+  wait v:style_action=Equip 5
+  shot equip "bought, not worn: main button Equip"
+  style action
+  wait check:style_worn 20
+  expect v:style_equipped!=0
+  shot worn "worn after the tap"
+row end
+
+row M06 "style dearer than the gems: red price, tap gives the not-enough-gems popup"
+  call menu_clear
+  inventory
+  hero styled
+  let HERO_S hero
+  let STYLE hero_style
+  mark
+  gacha unlock_hero $HERO_S
+  gacha remove_style $STYLE
+  gacha set_gems 12
+  expect notlogged:refused:
+  inventory close
+  inventory
+  hero $HERO_S
+  style unowned
+  wait v:style_action=BuyShort 5
+  expect v:style_price_short=true
+  shot red "price in red"
+  style action
+  wait active:Hero chest nogems 5
+  shot popup "not enough gems popup"
+  tap? "Close" "Close Button" 2
+  finally gacha add_gems 20000
+row end
+
+row M07 "open a chest, back in the inventory: new heroes and shards at once (T19)"
+  call menu_clear
+  mark
+  gacha add_gems 5000
+  expect notlogged:refused:
+  inventory
+  wait check:grid_sync 10
+  mark
+  gacha open basic 1 shop
+  expect logged:shop: Ok
+  call dismiss_chest_reveal
+  wait check:grid_sync 10
+  check grid_sync
+  shot grid "tiles show the chest's heroes and shards without reopening"
+row end
+
+row M08 "Upgrade all: ready heroes upgraded, hero page stats are the level's (T11, T12, hero level)"
+  mark
+  gacha add_coins 50000
+  gacha make_ready $HERO
+  expect notlogged:refused:
+  inventory
+  hero $HERO
+  let LVL hero_level
+  gacha upgrade_all
+  wait v:hero_level>$LVL 15
+  inventory close
+  inventory
+  hero $HERO
+  wait check:page_stats 10
+  check page_stats
+  check grid_sync
+  shot page "level up, stats are the level's (not 1000 / 150%)"
+row end
+
+row M09 "hero fast purchase: one shard short, the level bought for gems (HeroFastPurchaseConfig)"
+  call menu_clear
+  mark
+  gacha fast_case short1
+  expect logged:fast_case short1
+  expect notlogged:refused
+  inventory
+  hero TITANBANE
+  let LVL hero_level
+  let GEMS gems
+  shot page_short "hero page one shard short: fast purchase offer with its gem price"
+  mark
+  gacha fast_buy TITANBANE
+  expect logged:fast_buy TITANBANE at
+  inventory close
+  inventory
+  hero TITANBANE
+  wait v:hero_level>$LVL 15
+  expect v:gems<$GEMS
+  shot page_after "level up, gems spent"
+row end
+
+row M10 "hero shard shop: shards bought for the hero (HeroShardShopConfig)"
+  call menu_clear
+  mark
+  gacha buy_shards $HERO
+  expect logged:buy_shards $HERO: Ok
+  inventory
+  hero $HERO
+  dump
+  shot page "hero page after the shard purchase"
+  inventory close
+row end
+
+row M11 "hero offers: the starter and legendary offers show with their prices, nothing bought (HeroOffersConfig)"
+  call menu_clear
+  mark
+  gacha reset_offers
+  gacha starter_now
+  expect notlogged:refused:
+  call menu_clear
+  wait text:2.99 10
+  shot starter "starter offer: Shard hero, 6 shards, elite chest, 200 gems, 300 coins, 2.99"
+  mark
+  gacha offer_now
+  expect notlogged:refused:
+  call menu_clear
+  wait text:4.99 10
+  shot legendary "legendary choice offer at 4.99"
+row end
+
+row M12 "Battle Pass rotation: this month's season, the pass opens (BattlePassRotation)"
+  call menu_clear
+  mark
+  gacha pass_info
+  expect logged:pass_info: season
+  expect "text:SEASON $BP_SEASON"
+  tap "BATTLE PASS" "Battle Pass Label" 5
+  wait active:Battle Pass View | active:Battle Pass View(Clone) 5
+  shot pass "Battle Pass of season $BP_SEASON, prize hero and style on the premium track"
+  tap? "Close Button" 3
+  call menu_clear
+row end
+
+row M13 "quests: the panel opens with its quests (QuestsConfig)"
+  call menu_clear
+  tap "QUESTS" "Quests" 5
+  wait active:Quests View | active:Quests View(Clone) 5
+  texts
+  shot quests "quests panel: daily and weekly quests with progress and rewards"
+  tap? "Close Button" 3
+  call menu_clear
+row end
+
+# LABEL? Mastery Portrait / Mastery Road are prefab names (Assets prefabs); the entry point on the hero page is not yet
+# seen on a device.
+row M15 "hero mastery: the mastery road of a hero opens (HeroMasteryConfig)"
+  call menu_clear
+  inventory
+  hero owned
+  tap "Gacha Shard Bar" "Mastery Portrait" "Mastery road" "Mastery Road" 5
+  wait active:Mastery Road | active:Mastery Sheet 5
+  shot road "mastery road of the hero with its medals"
+  tap? "Close Mastery Road" "Close Button" 3
+  inventory close
+row end
+
+row M14 "daily ad chest: the chest shop shows the daily ad chest with its state (daily_ad_chest)"
+  call menu_clear
+  tap "Shop Button" 5
+  wait text:Watch an ad to open | text:Next in 10
+  shot chests "hero chests: basic, elite and the daily ad chest (watch an ad / next in)"
+  tap? "Back Button (1)" "BACK" 3
+  call menu_clear
+row end
+
+row M19 "daily rewards: the panel opens"
+  call menu_clear
+  tap "DAILY REWARDS" 5
+  wait popup:on | text:Day 5
+  shot daily "daily rewards panel"
+  repeat 2 tap? "Close Button" 2
+  call menu_clear
+row end
+
+row M18 "gem shop: five gem tiles with amounts, one total per tile, nothing cut (gem tiles variant A)"
+  call menu_clear
+  tap "Shop Button" 5
+  wait active:Gems Card View | active:Gems Card View(Clone) 5
+  texts
+  shot gems "gem tiles: amount, ribbon tails off the neighbours, prices (N/A on an emulator without Play billing)"
+  tap? "Back Button (1)" "BACK" 3
+  call menu_clear
+row end
+
+# Region rules: a stored BE country keeps the free gacha, paid chests answer RegionRestricted (AutoEnrolment.cs).
+row M16 "region rule: country BE, a paid chest is refused with RegionRestricted, free gacha still on"
+  call menu_clear
+  mark
+  gacha enroll BE
+  gacha add_gems 5000
+  mark
+  gacha open basic 1 shop
+  expect logged:shop: RegionRestricted
+  expect v:gems>=0
+  call dismiss_chest_reveal
+  shot menu "menu after the refused chest (a clear message, no crash)"
+  finally call enrol_kz
+row end

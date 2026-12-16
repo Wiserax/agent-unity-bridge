@@ -1,0 +1,74 @@
+# Localisation and layout spot checks (dev build). 12 locales ship (Assets/Settings/Localization/Locales_*.asset);
+# 1.0.4 adds the reviewed connection / style / account strings (e2a2f2482, cfc0f6db9, 4e2fbbd92). Russian runs in
+# t1_core.steps C10 (check texts_ru). Thai and Hindi here: complex scripts with the Arial Unicode fallbacks.
+# Expected words come from the string tables: QUESTS = ภารกิจ (th) / क्वेस्ट (hi), DAILY REWARDS = รางวัลรายวัน / दैनिक इनाम.
+# The bridge cannot see missing glyphs (tofu) or shaping errors: every shot here carries a vision note.
+include lib104.steps
+
+def loc_screens
+  call menu_clear
+  unless v:gems>=0 then call enrol_kz
+  texts
+  shot menu "menu: every label in the script, no boxes (tofu), no clipped tile titles"
+  inventory
+  gacha set_level STORMCALLER 2
+  hero STORMCALLER
+  wait active:Rarity Pill 5
+  check page_stats
+  expect nooverlap:Rarity Pill,Favourite hero
+  ui "Rarity Pill"
+  shot page "hero page: rarity pill word inside the pill, stat names whole"
+  wait v:styles>=2 10
+  style unowned
+  wait v:style_action=Buy | v:style_action=BuyShort | v:style_action=Equip 5
+  ui "Preview tag 1"
+  shot try_on "style chips: the try-on tag whole over its chip (ee63d8704: fits in every language)"
+  inventory close
+  call settings_open
+  shot settings "settings: language button and the id / version line"
+  tap? "Close Button" 3
+  call menu_clear
+end
+
+row L02 "Thai: menu, hero page, style tag, settings"
+  lang th
+  call menu_clear
+  expect v:lang=th
+  expect text:ภารกิจ
+  expect text:รางวัลรายวัน
+  call loc_screens
+  finally lang en
+row end
+
+row L03 "Hindi: menu, hero page, style tag, settings"
+  lang hi
+  call menu_clear
+  expect v:lang=hi
+  expect text:क्वेस्ट
+  expect text:दैनिक इनाम
+  call loc_screens
+  finally lang en
+row end
+
+# The driver shrinks the display first (adb shell wm size 720x1280; wm density 320) and restores it after the row.
+row L04 "small screen 720x1280: menu tiles, gem shop, hero page, emoji tray fit"
+  call menu_clear
+  unless v:gems>=0 then call enrol_kz
+  lang en
+  call menu_clear
+  expect active:Fight
+  texts
+  shot menu_small "small screen menu: nothing cut or overlapping, FIGHT reachable"
+  tap "Shop Button" 5
+  wait active:Gems Card View | active:Gems Card View(Clone) 5
+  shot gems_small "gem tiles on the small screen (ticket 28: six-digit gold may wrap, known, not fixed in 1.0.4)"
+  tap? "Back Button (1)" "BACK" 3
+  call menu_clear
+  inventory
+  hero owned
+  wait active:Rarity Pill 5
+  expect nooverlap:Rarity Pill,Favourite hero
+  shot page_small "hero page on the small screen"
+  inventory close
+  call menu_clear
+row end

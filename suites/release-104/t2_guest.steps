@@ -1,0 +1,26 @@
+# T2 pair rows, GUEST side (lane L4); see t2_host.steps. The guest proves the match goes on undisturbed for the other
+# human while the host is away, killed, offline or eliminated: no cover, no tier change, no errors, phases advance.
+include lib104.steps
+
+row P2 "guest: the match goes on while the host is killed and rejoins"
+  call need_match
+  wait phase:Shopping 150
+  let RD round
+  wait v:round>$RD 300
+  expect curtain:off
+  expect tier:0
+  dump
+  shot guest "guest one round later, no disturbance"
+row end
+
+row P4 "guest: plays on after the host gave up; quits at the end of the row"
+  call need_match
+  wait phase:Battle | phase:Shopping 150
+  let RD round
+  wait v:round>$RD | result:on 300
+  expect curtain:off
+  dump
+  shot guest "guest's match continues with the host eliminated"
+  finally call quit_match
+  finally call menu_clear
+row end

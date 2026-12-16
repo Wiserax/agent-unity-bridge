@@ -1,0 +1,142 @@
+# T3 optional Google sign-in (3432fe6d7), dev build, states reachable WITHOUT a real Google account.
+# BLOCKED until Remote Config `account_google_link` is enabled in the development environment with the web client id
+# (GoogleAccountService.IsAvailable = config enabled && webClientId set && Google Play services). Preconditions and the
+# real-account steps: TEST_PLAN.md, T3.
+# The `account` bridge command (DeviceBridgeAccount.cs: state, reset_first_launch, wipe_session) is NOT a step verb in
+# Tools/devbridge/src/main.rs: run_lanes.py sends it raw over the forwarded port before / after these rows (scenario
+# fields "pre_account" / "post_account") and asserts google_link_state, first_launch_choice_shown, last_toast_key.
+include lib104.steps
+
+# pre: account wipe_session (fresh install simulation; the app restarts as a new guest)
+row A1 "fresh guest: the first-launch choice shows once, both buttons whole; guest path leads into the tutorial"
+  needs adb
+  launch 120
+  wait active:First Launch Choice | active:First Launch Choice(Clone) 120
+  expect active:First Launch Sign In
+  expect active:First Launch Guest
+  expect fits:First Launch Sign In
+  expect fits:First Launch Guest
+  expect nooverlap:First Launch Sign In,First Launch Guest
+  shot choice "gold 'Sign in' with the G mark and its hint line, blue 'Continue as guest', on the loading art"
+  tap "First Launch Guest" 5
+  wait inactive:First Launch Choice(Clone) & inactive:First Launch Choice 10
+  wait scene:Battle | phase:menu 120
+  wait v:loading=false 30
+  shot after_guest "tutorial starts as before"
+  if scene:Battle then cheat "Tutorial/Complete Tutor"
+  wait phase:menu | popup:on 60
+  if scene:Battle then call tutorial_out
+  call menu_clear
+row end
+# post: google_link_state=guest, first_launch_choice_shown=false
+
+row A2 "the choice is never shown again after either answer (relaunch)"
+  needs adb
+  kill
+  launch 120
+  wait phase:menu | popup:on | scene:Battle 120
+  expect inactive:First Launch Choice
+  expect inactive:First Launch Choice(Clone)
+  call menu_clear
+  shot menu "menu straight away, no choice screen"
+row end
+
+row A3 "Settings: guest row 'Sign in with Google' with its hint"
+  call settings_open
+  expect active:Google Account Entry
+  expect active:Google Account Button
+  expect text:Sign in with Google
+  expect fits:Google Account Button
+  shot row_guest "guest row under the language button: G mark, 'Sign in with Google', 'Keep your progress on any phone'"
+  tap? "Close Button" 3
+  call menu_clear
+row end
+
+row A4 "Settings inside a match: no Google row (Give up instead)"
+  call sp_match
+  tap "Settings Button" 5
+  wait active:Surrender Button 5
+  expect inactive:Google Account Entry
+  shot battle_settings "in-match settings without the account row"
+  tap? "Close Button" 3
+  finally call quit_match
+row end
+
+# A match is alive (menu block): the row is grey with 'Available after the match' (DESIGN.md D2).
+row A5 "Settings while a dev-server match is alive: row grey, 'Available after the match'"
+  needs adb
+  allow_error The operation was canceled
+  call need_match
+  kill
+  launch 120
+  wait phase:menu & menu_block:on 120
+  tap "Settings Button" 5
+  wait active:Settings View | active:Settings View(Clone) 5
+  expect text:Available after the match
+  ui Google Account Button
+  shot row_disabled "grey row, 'Available after the match'"
+  tap? "Close Button" 3
+  call leave_match
+row end
+
+# Needs a Google Play system image; no account needed: the system sheet is closed with Back (an OS-level dialog).
+row A6 "Google sheet cancelled with Back: silent, back on the choice screen, both buttons work"
+  needs adb
+  launch 120
+  wait active:First Launch Choice(Clone) | active:First Launch Choice 120
+  tap "First Launch Sign In" 5
+  # the Google sheet is system UI the bridge cannot see: real time for it to open
+  sleep 2
+  back
+  wait active:First Launch Sign In | popup:on 15
+  if popup:on then shot error_popup "no Google account on the device: error popup 'Couldn't reach Google' with Close / Retry"
+  if popup:on then tap? "Left Button" "Close" 3
+  wait active:First Launch Sign In 10
+  expect active:First Launch Guest
+  shot back_on_choice "both buttons still there"
+  tap "First Launch Guest" 5
+  wait scene:Battle | phase:menu 120
+  wait v:loading=false 30
+  if scene:Battle then cheat "Tutorial/Complete Tutor"
+  wait phase:menu | popup:on 60
+  if scene:Battle then call tutorial_out
+  call menu_clear
+row end
+
+row A7 "no internet: tapping the Settings row gives the no-connection popup, nothing else changes"
+  needs adb
+  call settings_open
+  net off
+  tap "Google Account Button" 5
+  wait popup:on 15
+  shot no_internet "No connection popup (NoInternet), Close / Retry"
+  net on
+  wait inactive:Connection Lost View 15
+  repeat 2 if popup:on then tap? "Left Button" "Close" "OK" 3
+  wait popup:off 10
+  expect text:Sign in with Google
+  tap? "Close Button" 3
+  call menu_clear
+  finally net on
+row end
+
+# pre: lang th on the device's language setting (kept by wipe_session), then account wipe_session.
+# The driver shrinks the screen (wm size 720x1280, density 320) for A8 and restores it afterwards.
+row A8 "first-launch screen on a small screen in Thai: both buttons and the hint fit"
+  needs adb
+  launch 120
+  wait active:First Launch Choice(Clone) | active:First Launch Choice 120
+  expect fits:First Launch Sign In
+  expect fits:First Launch Guest
+  expect nooverlap:First Launch Sign In,First Launch Guest
+  texts
+  shot choice_small_th "Thai, 720x1280: text inside both buttons, no tofu, hint on one or two lines"
+  tap "First Launch Guest" 5
+  wait scene:Battle | phase:menu 120
+  wait v:loading=false 30
+  if scene:Battle then cheat "Tutorial/Complete Tutor"
+  wait phase:menu | popup:on 60
+  if scene:Battle then call tutorial_out
+  call menu_clear
+  finally lang en
+row end

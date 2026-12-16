@@ -1,0 +1,170 @@
+# T1 core: Single Player match rows and menu rows on the dev build (lane L1). No dev server needed: the match server
+# runs on the phone, so battle cheats speed the match up (x8 + Skip State; README "Where match cheats work").
+# Origin: smoke_15dec.steps B2, B5, D1, D2, D1s, B3, B4, with the timing races removed (lib104.steps sp_skip).
+include lib104.steps
+
+row C01 "Single Player match: first shop, x8 applied, nothing stuck"
+  call sp_match
+  expect notlogged:KeyNotFoundException
+  dump
+  shot shop "Single Player shop, cards and gold row, timer not stuck"
+row end
+
+row C02 "spheres fly around the hero when a school is level 2+ (T24)"
+  unless v:mode=single then call sp_match
+  cheat "Get 50 random cards"
+  wait v:spheres_expected>=1 10
+  wait check:spheres 15
+  check spheres
+  dump
+  shot spheres "spheres around the hero, one per school at level 2+"
+row end
+
+row C03 "Blood Pact: half HP, +200 gold, then a choice of 2 legendary cards (T22)"
+  call sp_match
+  fault artifact-offer:BloodPact
+  call sp_to_artifact
+  cheat "Normal Time"
+  wait v:artifact_offer~BloodPact 5
+  let HALF hp / 2 + 0.5
+  let GOLD gold + 200
+  shot offer "Blood Pact in the artifact choice"
+  pick artifact BloodPact
+  wait v:card_choice>=1 15
+  expect v:hp<=$HALF
+  expect v:gold>=$GOLD
+  expect v:free_rarities~Legendary
+  check free_cards
+  dump
+  shot cards "choice of 2 legendary cards after the panel closed"
+  pick card 0
+  wait v:free_cards=0 10
+  fault off
+row end
+
+# 273c59706 "Fix elimination with the free selection open" + T18 (own hero behind the result panel).
+row C04 "knocked out with the free card choice still open: clean result screen, own hero behind it (T18)"
+  call sp_match
+  let SEAT seat
+  fault artifact-offer:BloodPact
+  call sp_to_artifact
+  pick artifact BloodPact
+  wait v:card_choice>=1 15
+  shot open_choice "free card choice left open"
+  call sp_ko
+  wait v:shown_hero=$SEAT 5
+  shots3 settle "the camera stays on the own hero for 3 s (the old bug jumped to another seat)"
+  expect v:shown_hero=$SEAT
+  expect notlogged:ArgumentNullException
+  expect notlogged:Not found for playerId
+  dump
+  shot result "result screen (defeat, place shown), own hero behind the panel, no card choice over it"
+  fault off
+row end
+
+row C05 "Observe on the result screen shows a live fight of other players (T13)"
+  unless result:on then call sp_match
+  unless result:on then call sp_ko
+  let SEAT seat
+  mark
+  tap "Track Button" 5
+  wait result:off 5
+  wait logged:[Spectate] Observe 5
+  wait phase:Battle 120
+  expect v:shown_hero!=$SEAT
+  shot observe "a live fight of two other players"
+  finally call quit_match
+  finally call menu_clear
+row end
+
+row C06 "surrender: result screen, own view stays on the own arena (T18)"
+  call sp_match
+  let SEAT seat
+  tap "Settings Button" 3
+  tap "Surrender Button" 3
+  tap "Right Button" 3
+  wait result:on 45
+  wait v:shown_hero=$SEAT 5
+  shots3 settle "own arena kept for 3 s"
+  expect v:shown_hero=$SEAT
+  shot result_surrender "surrender result: own empty arena behind the panel, no jump to another seat"
+  finally call result_to_menu_any
+row end
+
+row C07 "emoji choices 1.5x and inside the tray frame (T15, T27)"
+  call sp_match
+  call sp_skip
+  call to_battle
+  reset
+  call open_emoji
+  check emoji_size
+  ui Emoji 1
+  shot emoji_row "three choices about 1.5x (82 px at 1080 wide), all inside the rounded tray, none over its top edge"
+  call poke
+  shot sent "own emoji bubble shown"
+row end
+
+row C08 "a bot answers a human emoji (T25)"
+  unless v:mode=single then call sp_match
+  reset
+  if phase:Shopping then call sp_skip
+  call to_battle
+  call poke
+  call poke
+  call poke
+  wait v:emoji_others>=1 | phase:Shopping 25
+  if v:emoji_others>=1 then shot bubble "bot emoji bubble over the opponent in the fight"
+  wait phase:Shopping 60
+  call poke
+  call poke
+  call poke
+  wait v:emoji_others>=1 15
+  dump
+  shot bubble_shop "bot reply seen (emoji_others >= 1)"
+  finally call quit_match
+row end
+
+# 174d4bd24 local modes after an app kill; ERROR_CODES.md RC-15 LocalMatchLost.
+row C09 "Single Player killed mid-match: the next launch says the local match is lost (RC-15)"
+  needs adb
+  allow_error The operation was canceled
+  call sp_match
+  kill
+  launch 120
+  wait popup:on | phase:menu 120
+  wait popup:on 20
+  expect text:RC-15
+  shot rc15 "RC-15 popup, wording without bots, closable, menu behind it"
+  tap? "Left Button" "Right Button" "OK" 3
+  call menu_clear
+  expect menu_block:off
+row end
+
+row C10 "Russian: the menu, inventory and hero page are in Russian (0.2, reviewed translations)"
+  call menu_clear
+  lang ru
+  call menu_clear
+  expect v:lang=ru
+  check texts_ru
+  shot menu_ru "menu in Russian, nothing cut"
+  inventory
+  gacha set_level STORMCALLER 2
+  hero STORMCALLER
+  wait active:Rarity Pill 5
+  check texts_ru
+  check page_stats
+  shot page_ru "hero page in Russian"
+  inventory close
+  finally lang en
+row end
+
+# account_google_link is absent everywhere (feature hidden): DESIGN.md "Hidden when the Remote Config switch is off".
+# The driver adds `account state` = google_link_state unavailable, first_launch_choice_shown false.
+row C11 "Google sign-in hidden while its flag is absent: no Settings row"
+  call settings_open
+  expect inactive:Google Account Button
+  expect inactive:Google Account Entry
+  shot settings "Settings: language button, player id / version line, no Google row"
+  tap? "Close Button" 3
+  call menu_clear
+row end

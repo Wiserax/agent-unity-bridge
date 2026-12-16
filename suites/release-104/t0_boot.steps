@@ -1,0 +1,63 @@
+# T0 install / boot gate (dev build, every dev lane). Run by run_lanes.py; the driver adds what a step file cannot do:
+# the APK hash, `account wipe_session` (raw bridge command, DeviceBridgeAccount.cs) and the player id comparison.
+#   devbridge --adb --serial emulator-5554 --port 47800 run t0_boot.steps --rows UPG --out OUT --report OUT/r.json
+include lib104.steps
+
+set APK none
+
+# T0-02 (lane L1 only): the 15 Dec tester build is installed with an account; the new build goes over it.
+row UPG "dev build installs over the previous tester build without uninstall; same player, no tutorial"
+  needs adb
+  install $APK
+  launch 120
+  wait phase:menu | popup:on | text:Close Ad 180
+  call menu_clear
+  expect inactive:First Launch Choice(Clone)
+  expect active:Fight
+  dump
+  shot menu "menu after the update install: same nickname and wallet as before, no tutorial, no login screen"
+row end
+
+# T0-03: the gate every dev lane passes before anything else.
+row BOOT "boots to a clear menu in English, bridge answers, no errors"
+  needs adb
+  allow_error The operation was canceled
+  launch 120
+  wait phase:menu | popup:on | text:Close Ad | scene:Battle 180
+  if scene:Battle then fail lands in a battle at boot (tutorial on an old account?)
+  call menu_clear
+  lang en
+  call menu_clear
+  expect v:lang=en
+  expect active:Fight
+  ping
+  dump
+  shot menu "menu, English"
+row end
+
+# T0-04: after `account wipe_session` (driver) the app restarts as a brand new anonymous guest of the development
+# environment. With account_google_link ON in dev RC, pick Continue as guest (First Launch Guest); skip tutorial with
+# TutorialCompletionCheat; dismiss Nickname Enter (driver helper); enroll gacha on dev if not auto-enrolled.
+row NEWP "fresh guest: guest choice, tutorial skipped by cheat, nickname set, menu, gacha enrolled"
+  needs adb
+  allow_error The operation was canceled
+  launch 120
+  wait active:First Launch Choice(Clone) | active:First Launch Choice | scene:Battle | phase:menu | popup:on 180
+  shot first_screen "first thing a new player sees: First Launch Choice (Google vs Guest) on dev RC"
+  if active:First Launch Choice(Clone) then tap "First Launch Guest" 5
+  if active:First Launch Choice then tap "First Launch Guest" 5
+  wait inactive:First Launch Choice(Clone) & inactive:First Launch Choice 15
+  wait scene:Battle | phase:menu | popup:on 120
+  wait v:loading=false 30
+  if scene:Battle then cheat "Tutorial/Complete Tutor"
+  wait phase:menu | popup:on 60
+  if scene:Battle then call tutorial_out
+  call menu_clear
+  lang en
+  call menu_clear
+  unless v:gems>=0 then call enrol_kz
+  wait v:gems>=0 30
+  expect active:Fight
+  dump
+  shot menu_new "new player's menu after the tutorial: chests, Battle Pass, quests tiles"
+row end

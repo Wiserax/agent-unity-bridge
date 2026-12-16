@@ -1,0 +1,200 @@
+# lib104.steps: shared defs of the Auto Gladiators 1.0.4 release suite. No rows; included by the t*.steps files.
+# Syntax and verbs: Tools/devbridge/README.md ("Step files"); every verb used here is in Tools/devbridge/src/main.rs
+# (STEP_VERBS, Runner::exec_inner). Game-side commands and conditions: Assets/Scripts/Dev/DeviceBridge/
+# DeviceBridgeCommands.cs (tap, wait, conditions text/active/phase/tier/result/popup/menu_block/left/elapsed/offline,
+# log, fault, shot) and DeviceBridgeSmoke.cs (dump, check, cheat, gacha, single, lang, inventory, hero, style, pick, ui,
+# conditions v:/curtain:/logged:/notlogged:/fits:/nooverlap:/check:).
+# Rules of this suite:
+#  - no `sleep` except where real time is the thing under test (background / outage length, the emoji cooldown);
+#  - every phase change is waited for on a probe, never assumed after a tap or a cheat;
+#  - rows never queue a dev-server match themselves: `call need_match` fails with NEED_MATCH and run_lanes.py queues
+#    one under its global queue lock (lanes never land in one match by accident), then reruns the row (recorded);
+#  - a `gacha` step passes even when the backend answers "refused", so each one is followed by a log check.
+# Labels: object names first (language independent), English text second (lanes run in English, `lang en`).
+
+set MATCH_START_S 240
+
+# ---- menu -----------------------------------------------------------------------------------------------------------
+
+# The menu with nothing over it (start popups, daily rewards, offers, Rate Us, test ad, Nickname Enter closed), FIGHT tappable.
+def dismiss_first_launch
+  if active:First Launch Choice(Clone) then tap "First Launch Guest" 5
+  if active:First Launch Choice then tap "First Launch Guest" 5
+  wait inactive:First Launch Choice(Clone) & inactive:First Launch Choice 15
+end
+
+def wait_nickname_clear
+  if active:Nickname Enter View(Clone) then sleep 2
+  if active:Nickname Enter View then sleep 2
+end
+
+def menu_clear
+  wait phase:menu | popup:on | text:Close Ad | active:First Launch Choice(Clone) | active:First Launch Choice 120
+  if active:First Launch Choice(Clone) then call dismiss_first_launch
+  if active:First Launch Choice then call dismiss_first_launch
+  wait phase:menu | popup:on | text:Close Ad 120
+  repeat 12 call wait_nickname_clear
+  expect inactive:Nickname Enter View(Clone)
+  expect inactive:Nickname Enter View
+  if text:Close Ad then tap? "Close Ad" 5
+  if active:Reward View(Clone) then call dismiss_chest_reveal
+  if active:Starter Pack then tap? "Close" "Close Button" 2
+  if active:Starter Pack(Clone) then tap? "Close" "Close Button" 2
+  if active:Inventory Shop View(Clone) then tap? "Back Button (1)" "BACK" 3
+  repeat 3 tap? "Close Button" "Close" 1
+  if popup:on then tap? "OK" "Left Button" "Yes" 2
+  if active:Rate Us View(Clone) then tap? "Rate Us View(Clone)/Container/Close Button" 3
+  inventory close
+  wait phase:menu & popup:off 30
+end
+
+# Leave a running match from the menu block (verified wording of smoke_15dec.steps, any language).
+def leave_match
+  tap "Team" "Leave game" "Leave Game" "ПОКИНУТЬ ИГРУ" "Покинуть игру" "Выйти из матча" "Выйти" 3
+  wait popup:on | menu_block:off 5
+  if popup:on then tap? "Right Button" "Yes" "Да" 3
+  wait menu_block:off 20
+  if popup:on then tap? "Left Button" "Right Button" "OK" "ОК" 2
+end
+
+def result_to_menu_any
+  tap? "Menu Button" "Menu" "Меню" 5
+  call menu_clear
+end
+
+# Give up the running match (in-match settings), to the result screen, then the menu.
+def quit_match
+  tap? "Settings Button" 3
+  tap? "Surrender Button" 3
+  tap? "Right Button" 3
+  wait result:on | phase:menu 45
+  if result:on then call result_to_menu_any
+end
+
+# ---- dev-server match (queued only by run_lanes.py through row Q) -----------------------------------------------------
+
+def queue_fight
+  fault off
+  if scene:Battle then call quit_match
+  call menu_clear
+  if menu_block:on then call leave_match
+  mark
+  tap "Fight" 5
+  wait phase:CharacterSelection | phase:CharacterPresentation | phase:Shopping $MATCH_START_S
+  expect v:mode=online
+end
+
+# Rows that need a match: the one this lane is in, never a new queue (see the rules above).
+def need_match
+  if result:on then call result_to_menu_any
+  unless scene:Battle then fail NEED_MATCH no running dev-server match on this lane
+end
+
+def to_shop
+  tap? "Equip Button" 10
+  wait phase:Shopping 150
+end
+
+def to_battle
+  wait phase:Battle 180
+  wait elapsed>=2 10
+end
+
+# ---- Single Player (match server in this process: battle cheats work, DeviceBridgeSmoke.Cheat) ----------------------
+
+# A Single Player match up to the first shop, then x8 (TimerCheat "X 8", MatchTimeScaleService.SetMatchTimeScale).
+def sp_match
+  fault off
+  if scene:Battle then call quit_match
+  call menu_clear
+  if menu_block:on then call leave_match
+  single
+  wait phase:CharacterSelection | phase:CharacterPresentation | phase:Shopping 120
+  tap? "Equip Button" 10
+  wait phase:Shopping 120
+  expect v:mode=single
+  cheat "X 8"
+  wait v:timescale>=7.9 5
+end
+
+# One phase forward: SkipGameStateCheat zeroes the state timer (or readies the endless Single Player shop), then the
+# probe must show a new phase or round. Replaces smoke_15dec.steps:136-153, which tapped Fight / Button Background
+# after an `if phase:...` read and raced the phase change (B5 bought a shop card, D1 tapped behind the result panel).
+def sp_skip
+  let PH phase
+  let RD round
+  cheat "Skip State"
+  wait v:phase!=$PH | v:round!=$RD | result:on 20
+end
+
+# Forward to the artifact choice, taking any free card choice on the way; never skips inside ArtifactSelection.
+def sp_step_to_artifact
+  if result:on then fail knocked out before the artifact round (bad luck at x8; the attempt is recorded, rerun)
+  if v:card_choice>=1 then pick card 0
+  call sp_skip
+end
+
+def sp_to_artifact
+  repeat 25 unless phase:ArtifactSelection then call sp_step_to_artifact
+  wait phase:ArtifactSelection 5
+end
+
+# Knocked out: HP to 0, then phases forward until the result panel (no taps, so nothing can land behind the panel).
+def sp_ko
+  cheat "0 Your HP"
+  repeat 12 unless result:on then call sp_skip
+  wait result:on 30
+end
+
+# ---- tutorial (a brand-new guest plays it first; TutorialCompletionCheat "Complete Tutor", battle context) ----
+
+def tutorial_out
+  repeat 15 unless phase:menu then call tutorial_step
+  wait phase:menu | popup:on 60
+end
+
+def tutorial_step
+  if result:on then tap? "Menu Button" "Menu" "Continue" "Claim" 3
+  if v:mode=single then cheat "Skip State"
+  wait phase:menu | result:on | popup:on | v:phase!=Shopping 10
+end
+
+# ---- emoji (a poke = one sent emoji, checked on the counter, not assumed) ----------------------------------------------
+
+def open_emoji
+  unless check:emoji_size then tap "Emoji Foldout" 3
+  wait check:emoji_size 3
+end
+
+def poke
+  let E emoji_mine
+  call open_emoji
+  tap "Emoji 1/Emoji Icon" 3
+  # the emoji cooldown is real time: one retry after it, never a silent pass
+  unless v:emoji_mine>$E then sleep 1.5
+  unless v:emoji_mine>$E then tap "Emoji 1/Emoji Icon" 3
+  wait v:emoji_mine>$E 4
+end
+
+# ---- inventory / gacha ----------------------------------------------------------------------------------------------
+
+def dismiss_chest_reveal
+  tap? "Skip" 3
+  repeat 4 if active:Reward View(Clone) then tap? "Continue" "Reward View(Clone)/Hero chest reveal/Stage background" "Skip" 2
+  wait inactive:Reward View(Clone) 15
+end
+
+# A trusted country for this dev account (DevEnroll, HeroGachaCommands "enroll"): paid chests follow the region rules.
+def enrol_kz
+  mark
+  gacha enroll KZ
+  expect logged:enroll:
+  expect notlogged:refused:
+  gacha set_script_step 7
+end
+
+def settings_open
+  call menu_clear
+  tap "Settings Button" 5
+  wait active:Settings View | active:Settings View(Clone) 5
+end

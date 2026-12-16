@@ -1,0 +1,250 @@
+# T1 server rows: the real path (dev matchmaker, Edgegap 0.5.0-dev dedicated server, bots), single device, x1.
+# Row Q is the only row that taps FIGHT; run_lanes.py runs it under its global queue lock (alone, or for a sync
+# group such as LOBBY4) so lanes never share a match by accident. Every other row starts with `call need_match`.
+# Origin: smoke_15dec.steps B1, C1-C7, D3 and reconnect_matrix.steps A1, A3, B4, with fixed sleeps replaced by probes.
+include lib104.steps
+
+# D3 / S13: the server finalizes a match nobody watches after 270 s grace + 30 s linger (EmptyMatchMonitor);
+# 360 s covers both. If the dev app version runs with -emptyMatchGrace 30 -emptyMatchLinger 10, set D3_AWAY_S=70.
+set D3_AWAY_S 360
+set C4_AWAY_S 75
+
+# Fairness (FairnessConfig option A): the pre-match lobby shows each player's hero level, capped levels with a lock.
+row Q "queue: FIGHT finds a dev-server match; pre-match lobby; first shop, not stuck at Players Initialized 8/8 (T10)"
+  call queue_fight
+  if phase:CharacterSelection then shot lobby "pre-match lobby: hero level on every player (fairness), capped level with a lock"
+  if phase:CharacterPresentation then shot lobby "pre-match lobby: hero level on every player (fairness), capped level with a lock"
+  call to_shop
+  expect notlogged:KeyNotFoundException
+  expect notlogged:Players Initialized 8/8 timeout
+  dump
+  shot shop "first shop of the dev-server match"
+row end
+
+row S02 "background 1-2 s in a fight: no cover, the fight goes on"
+  needs adb
+  call need_match
+  call to_battle
+  mark
+  home
+  sleep 1.5
+  resume
+  wait v:phase=Battle 5
+  expect notlogged:resume cover shown
+  expect curtain:off
+  shot fight "fight goes on, no cover"
+row end
+
+row S03 "background 10 s in a fight: opaque cover at once, lowers itself, true HP and phase (T23)"
+  needs adb
+  call need_match
+  call to_battle
+  mark
+  home
+  sleep 10
+  resume
+  wait curtain:on 3
+  check cover_opaque
+  shot cover "cover up: art and 'Returning to the match', no scene under it"
+  wait logged:Resume cover down 25
+  expect curtain:off
+  expect notlogged:without full coherence
+  expect logged:coherent with the server | logged:someone else owns the screen
+  dump
+  shot after "after the cover: live state, no visible jump"
+row end
+
+row S04 "background 10 s in the shop: cover, then the shop with the right gold and cards"
+  needs adb
+  call need_match
+  wait phase:Shopping & v:timer>=14 & elapsed>=1 150
+  let GOLD gold
+  mark
+  home
+  sleep 10
+  resume
+  wait curtain:on 3
+  wait curtain:off 25
+  expect v:phase=Shopping | v:phase=Battle
+  expect v:gold>=$GOLD
+  dump
+  shot shop "shop after the cover, gold and cards as before"
+row end
+
+row S05 "'Reconnecting...' strip in the shop is clear of FIGHT, gold and Random"
+  call need_match
+  wait phase:Shopping & v:timer>=12 150
+  fault stall-both:0
+  wait tier:2 15
+  expect active:Strip
+  if active:Fight Button then expect nooverlap:Strip,Fight Button
+  expect nooverlap:Strip,Random Button
+  expect nooverlap:Strip,Gold
+  shot strip "strip between FIGHT and the gold row"
+  fault off
+  wait tier:0 30
+row end
+
+row S06 "network cut 11 s in the shop: strip after 10 s, network back returns to the match (no menu kick)"
+  needs adb
+  call need_match
+  wait phase:Shopping & v:timer>=14 150
+  mark
+  net off
+  wait offline>=10 15
+  wait tier:2 5
+  expect active:Strip
+  shot shop_offline "offline in the shop: Reconnecting strip"
+  net on
+  wait curtain:off & tier:0 & v:loading=false 45
+  expect scene:Battle
+  expect !phase:menu
+  expect notlogged:Connection popup cannot be shown
+  shot shop_restored "shop restored, no menu kick"
+  finally net on
+row end
+
+row S07 "network cut 11 s in a fight: tier 1 badge only, back in the match (no menu kick)"
+  needs adb
+  call need_match
+  call to_battle
+  mark
+  net off
+  wait offline>=11 15
+  expect tier>=1
+  expect inactive:Strip
+  shot fight_offline "offline in a fight: tier 1 badge, no strip"
+  net on
+  wait curtain:off & tier:0 & v:loading=false 45
+  expect scene:Battle
+  expect !phase:menu
+  shot fight_restored "fight restored"
+  finally net on
+row end
+
+row S14 "network off 40 s in the shop: tier 3 modal after 30 s, never during a fight; back in the match"
+  needs adb
+  call need_match
+  wait phase:Shopping & elapsed>=1 150
+  net off
+  wait tier:3 45
+  expect offline>=29
+  expect !phase:Battle
+  shot modal "tier 3 'connection lost' modal, not in a fight"
+  net on
+  wait tier:0 & curtain:off 60
+  expect scene:Battle
+  finally net on
+row end
+
+# T10 + e267fd9ef (no after-match interstitial over the active-match block) + A2 of the reconnect matrix.
+row S08 "kill in a match, reopen: menu block Return / Leave, Return works, loading not stuck (T10)"
+  needs adb
+  allow_error The operation was canceled
+  call need_match
+  kill
+  launch 120
+  wait phase:menu & menu_block:on 120
+  expect notext:Close Ad
+  shot menu_block "menu shows Return to match / Leave, no ad over it"
+  tap "Return to match" "Return To Match" "Fight" 5
+  wait scene:Battle & popup:off 90
+  wait v:loading=false 30
+  wait phase:Shopping | phase:Battle | phase:ArtifactSelection | phase:ItemSelection | phase:CreepHunt 90
+  expect notlogged:KeyNotFoundException
+  dump
+  shot back "back in the match, hero in place"
+row end
+
+row S09 "background 75 s: reconnect, spheres, a shop purchase and an emoji work after it (T24)"
+  needs adb
+  call need_match
+  wait phase:Shopping 150
+  mark
+  home
+  sleep $C4_AWAY_S
+  resume
+  wait curtain:on | tier>=1 | logged:Reconnect 10
+  wait logged:given back | logged:Resume cover down 60
+  wait curtain:off & tier:0 60
+  wait phase:Shopping 150
+  if v:spheres_expected>=1 then check spheres
+  let GOLD gold
+  tap "Random Button" 5
+  wait v:gold<$GOLD 5
+  call to_battle
+  reset
+  call poke
+  dump
+  shot back "back in the match: spheres, purchase and emoji worked"
+row end
+
+# A1 of the reconnect matrix (RC-09 Left).
+row S11 "kill in a match, reopen, Leave: block gone at once, FIGHT usable"
+  needs adb
+  allow_error The operation was canceled
+  call need_match
+  kill
+  launch 120
+  wait phase:menu & menu_block:on 120
+  call leave_match
+  expect menu_block:off
+  expect active:Fight
+  shot left "menu after Leave: FIGHT back, no stuck popup"
+row end
+
+# A3 of the reconnect matrix: the dev fault dead-record points the stored record at 127.0.0.1:9.
+row S12 "match server unreachable (dead-record fault): the block clears by itself (RC-01) within 40 s"
+  needs adb
+  allow_error The operation was canceled
+  call need_match
+  kill
+  launch 120
+  wait phase:menu & menu_block:on 120
+  fault dead-record
+  wait menu_block:off 40
+  if popup:on then shot popup "RC message closable, menu usable behind it"
+  if popup:on then tap? "OK" "Ok" "Left Button" "Right Button" 3
+  wait popup:off 5
+  fault off
+row end
+
+# Rewards after a dev-server match: 38ed6116e (leaving = elimination with the normal result), 399ad9c63 (ranked result
+# with checked writes), c821b2cc0 (Battle Pass XP, quests, mastery). Surrender is the quickest real end of a match.
+row S10 "surrender in a dev-server match: result screen with rewards rows, menu shows the last game"
+  call need_match
+  wait phase:Shopping 150
+  let COINS coins
+  tap "Settings Button" 3
+  tap "Surrender Button" 3
+  tap "Right Button" 3
+  wait result:on 45
+  wait active:Quests Result Row | active:Hero Mastery Result | text:Place 10
+  dump
+  shot result "result: place, rating change, quest / mastery / Battle Pass rows"
+  call result_to_menu_any
+  wait text:Last Game 15
+  expect v:coins>=$COINS
+  dump
+  shot menu_last_game "menu 'Last Game' panel: hero, place, kills, deaths of this match"
+row end
+
+# T20 (match ended while away). Needs its own match with no other human (run_lanes.py queues it alone).
+row S13 "background until the match ends: 'match over' and the menu within 20 s, no dead scene (T20)"
+  needs adb
+  allow_error Lifeline: no live signal
+  allow_error The operation was canceled
+  call need_match
+  home
+  sleep $D3_AWAY_S
+  mark
+  resume
+  wait popup:on | phase:menu & menu_block:off & v:loading=false 25
+  wait v:loading=false 10
+  shot ended "match over popup (or the menu), no dead battle scene"
+  if popup:on then tap "Left Button" "Right Button" "Menu" 3
+  wait phase:menu 20
+  expect notlogged:KeyNotFoundException
+  call menu_clear
+  shot menu "menu after the ended match"
+row end

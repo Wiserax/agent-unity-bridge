@@ -1,0 +1,45 @@
+# T2 pair rows, HOST side (lane L3). The GUEST side (t2_guest.steps, lane L4) has rows with the same ids.
+# run_lanes.py starts row X on both lanes at the same moment (barrier), waits for both, then checks the pair
+# conditions of scenarios.json (same endpoint from logcat, rounds equal in the last dumps). One step file runs over
+# one device connection, so the cross-device checks live in the driver, not here.
+# Precondition: both lanes are in the same dev-server match (T2-01 LOBBY4: L1-L4 queued together under the lock).
+include lib104.steps
+
+# Rejoin from the menu (MenuActiveMatchController Return): the host is out of the process for about 30 s.
+row P2 "host killed mid-match, relaunch, Return to match from the menu block"
+  needs adb
+  allow_error The operation was canceled
+  call need_match
+  wait phase:Shopping 150
+  kill
+  launch 120
+  wait phase:menu & menu_block:on 120
+  shot block "host menu: Return to match / Leave"
+  tap "Return to match" "Return To Match" "Fight" 5
+  wait scene:Battle & popup:off 90
+  wait v:loading=false 30
+  wait phase:Shopping | phase:Battle | phase:CreepHunt | phase:ArtifactSelection | phase:ItemSelection 90
+  expect notlogged:KeyNotFoundException
+  dump
+  shot rejoined "host back in the same match, hero in place"
+row end
+
+# Elimination and spectating with another human in the match.
+row P4 "host gives up: result screen, Observe shows a live fight; the guest plays on"
+  call need_match
+  let SEAT seat
+  tap "Settings Button" 3
+  tap "Surrender Button" 3
+  tap "Right Button" 3
+  wait result:on 45
+  wait v:shown_hero=$SEAT 5
+  shot result "host result screen, own hero behind the panel"
+  mark
+  tap "Track Button" 5
+  wait logged:[Spectate] Observe 5
+  wait phase:Battle 150
+  expect v:shown_hero!=$SEAT
+  shot observe "host watches a live fight (possibly the guest's)"
+  finally call quit_match
+  finally call menu_clear
+row end

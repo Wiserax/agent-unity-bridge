@@ -1,0 +1,2510 @@
+{
+ "suite": "Auto Gladiators 1.0.4 release suite",
+ "version": 1,
+ "builds": {
+  "dev": {
+   "source": "studio-ee /srv/dl/ag-16dec-7.apk (direct link from the coordinator)",
+   "commit": "235d00ddf",
+   "versionName": "1.0.3 (dev builds keep 1.0.3/29; ProjectSettings)",
+   "server": "0.5.0-dev"
+  },
+  "prod": {
+   "source": "studio-ee /srv/dl/ag-104-prod-rc2.apk (direct link from the coordinator)",
+   "commit": "54045e286",
+   "versionName": "1.0.4",
+   "versionCode": 30,
+   "server": "1.0.4-prod"
+  },
+  "rc1": {
+   "source": "studio-ee /srv/dl/ag-104-prod-rc1.apk (direct link from the coordinator)",
+   "server": "1.0.4-prod"
+  },
+  "prev_dev": {
+   "source": "studio-ee /srv/dl/ag-15dec-6.apk (direct link from the coordinator)",
+   "commit": "6b2ea989b"
+  }
+ },
+ "lanes": {
+  "L1": {
+   "serial": "emulator-5554",
+   "port": 47800,
+   "build": "dev",
+   "sequence": [
+    "T0-02",
+    "T0-03.L1",
+    "T0-04.L1",
+    "T1-C01",
+    "T1-C02",
+    "T1-C03",
+    "T1-C04",
+    "T1-C05",
+    "T1-C06",
+    "T1-C07",
+    "T1-C08",
+    "T1-C09",
+    "T1-C10",
+    "T1-C11",
+    "T2-01",
+    "T1-S02",
+    "T1-S03",
+    "T1-S04",
+    "T1-S05",
+    "T1-S06",
+    "T1-S07",
+    "T1-S08",
+    "T1-S10"
+   ]
+  },
+  "L2": {
+   "serial": "emulator-5556",
+   "port": 47801,
+   "build": "dev",
+   "sequence": [
+    "T0-03.L2",
+    "T0-04.L2",
+    "T1-M17",
+    "T1-M00",
+    "T1-M01",
+    "T1-M02",
+    "T1-M03",
+    "T1-M04",
+    "T1-M05",
+    "T1-M06",
+    "T1-M07",
+    "T1-M08",
+    "T1-M09",
+    "T1-M10",
+    "T1-M11",
+    "T1-M12",
+    "T1-M13",
+    "T1-M15",
+    "T1-M14",
+    "T1-M19",
+    "T1-M18",
+    "T1-M16",
+    "T2-01",
+    "T2-P2",
+    "T2-P4",
+    "T2-TP1",
+    "T1-S12",
+    "T1-S14",
+    "T1-S09",
+    "T1-S11"
+   ]
+  },
+  "L3": {
+   "serial": "emulator-5558",
+   "port": 47802,
+   "build": "dev",
+   "sequence": [
+    "T0-03.L3",
+    "T0-04.L3",
+    "T3-A1",
+    "T3-A2",
+    "T3-A3",
+    "T3-A4",
+    "T3-A6",
+    "T3-A7",
+    "T3-A8",
+    "T3-A5",
+    "T1-L02",
+    "T1-L03",
+    "T1-L04",
+    "T2-01",
+    "T2-P2",
+    "T2-P4",
+    "T2-TP1",
+    "T1-S01",
+    "T1-S13"
+   ]
+  },
+  "L4": {
+   "serial": "emulator-5560",
+   "port": 47803,
+   "build": "dev",
+   "sequence": [
+    "T0-03.L4",
+    "T0-04.L4",
+    "T2-01",
+    "T2-P2",
+    "T2-P4",
+    "T2-TP1",
+    "T1-L02",
+    "T1-L03",
+    "T1-L04",
+    "T3-A1",
+    "T3-A2",
+    "T3-A3",
+    "T3-A4",
+    "T3-A6",
+    "T3-A7",
+    "T3-A8",
+    "T3-A5"
+   ]
+  },
+  "L5": {
+   "serial": "emulator-5562",
+   "port": 47804,
+   "build": "prod",
+   "sequence": [
+    "T0-05",
+    "T5-U01",
+    "T4-P02",
+    "T4-P03",
+    "T4-P04",
+    "T4-P05",
+    "T4-P06",
+    "T4-P07",
+    "T4-P08",
+    "T5-U03"
+   ]
+  }
+ },
+ "statuses": [
+  "PASS",
+  "FAIL",
+  "BLOCKED",
+  "NOT_RUN"
+ ],
+ "evidence_kinds": {
+  "shot": "*.png",
+  "report": "*report*.json",
+  "log": "log*.txt",
+  "logcat": "*logcat*.txt",
+  "dumps": "*dumps*.json",
+  "state": "*state*.json",
+  "verdict": "*verdict*.json",
+  "file:NAME": "a file with exactly that name"
+ },
+ "scenarios": [
+  {
+   "id": "T0-01",
+   "tier": "T0",
+   "title": "APK hashes: dev 16dec-7, prod rc2, prod rc1, previous dev 15dec-6 match the published sha256",
+   "lane": "ALL",
+   "kind": "driver",
+   "pass": "sha256 of every downloaded APK equals the value in builds.json (from studio-ee); mismatch aborts the whole run",
+   "evidence": [
+    "file:hashes.json"
+   ],
+   "duration_s": 30,
+   "covers": [
+    "build integrity"
+   ],
+   "gate": true,
+   "fn": "hashes",
+   "stop": "run"
+  },
+  {
+   "id": "T0-02",
+   "tier": "T0",
+   "title": "dev build over the 15 Dec tester build: data kept, same player, no tutorial",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "row UPG PASS; UGS player id in logcat before == after (driver); notlogged tutorial",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat",
+    "file:player_ids.json"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "upgrade path dev",
+    "T5"
+   ],
+   "gate": true,
+   "script": "t0_boot.steps",
+   "row": "UPG",
+   "env": {
+    "APK": "$DEV_APK"
+   },
+   "fn_post": "same_player",
+   "precondition": "L1 AVD holds ag-15dec-6 with a played account (else BLOCKED)",
+   "stop": "lane"
+  },
+  {
+   "id": "T0-03.L1",
+   "tier": "T0",
+   "title": "boot gate L1: bridge answers, menu in English, 0 errors",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "row BOOT PASS: v:menu=true, active:Fight, v:lang=en, log gate 0 errors; ping.dev=true",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "boot"
+   ],
+   "gate": true,
+   "script": "t0_boot.steps",
+   "row": "BOOT",
+   "install": null,
+   "stop": "lane",
+   "harvest": "menu"
+  },
+  {
+   "id": "T0-04.L1",
+   "tier": "T0",
+   "title": "fresh guest on L1: no first-launch screen (flag absent), tutorial out by cheat, gacha auto-enrolled; distinct player per lane",
+   "lane": "L1",
+   "kind": "hybrid",
+   "pass": "pre account wipe_session ok; row NEWP PASS (v:gems>=0 = gacha enabled); post account state google_link_state=unavailable; player id differs from every other lane (driver)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "auto enrol",
+    "tutorial with gacha (a11d880e2)",
+    "google flag absent",
+    "lane isolation"
+   ],
+   "gate": true,
+   "script": "t0_boot.steps",
+   "row": "NEWP",
+   "pre_account": [
+    "wipe_session"
+   ],
+   "post_account": {
+    "google_link_state": "guest",
+    "first_launch_choice_shown": false
+   },
+   "fn_post": "distinct_player",
+   "stop": "lane"
+  },
+  {
+   "id": "T0-03.L2",
+   "tier": "T0",
+   "title": "boot gate L2: bridge answers, menu in English, 0 errors",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "row BOOT PASS: v:menu=true, active:Fight, v:lang=en, log gate 0 errors; ping.dev=true",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "boot"
+   ],
+   "gate": true,
+   "script": "t0_boot.steps",
+   "row": "BOOT",
+   "install": "$DEV_APK",
+   "stop": "lane"
+  },
+  {
+   "id": "T0-04.L2",
+   "tier": "T0",
+   "title": "fresh guest on L2: no first-launch screen (flag absent), tutorial out by cheat, gacha auto-enrolled; distinct player per lane",
+   "lane": "L2",
+   "kind": "hybrid",
+   "pass": "pre account wipe_session ok; row NEWP PASS (v:gems>=0 = gacha enabled); post account state google_link_state=unavailable; player id differs from every other lane (driver)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "auto enrol",
+    "tutorial with gacha (a11d880e2)",
+    "google flag absent",
+    "lane isolation"
+   ],
+   "gate": true,
+   "script": "t0_boot.steps",
+   "row": "NEWP",
+   "pre_account": [
+    "wipe_session"
+   ],
+   "post_account": {
+    "google_link_state": "guest",
+    "first_launch_choice_shown": false
+   },
+   "fn_post": "distinct_player",
+   "stop": "lane"
+  },
+  {
+   "id": "T0-03.L3",
+   "tier": "T0",
+   "title": "boot gate L3: bridge answers, menu in English, 0 errors",
+   "lane": "L3",
+   "kind": "steps",
+   "pass": "row BOOT PASS: v:menu=true, active:Fight, v:lang=en, log gate 0 errors; ping.dev=true",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "boot"
+   ],
+   "gate": true,
+   "script": "t0_boot.steps",
+   "row": "BOOT",
+   "install": "$DEV_APK",
+   "stop": "lane"
+  },
+  {
+   "id": "T0-04.L3",
+   "tier": "T0",
+   "title": "fresh guest on L3: no first-launch screen (flag absent), tutorial out by cheat, gacha auto-enrolled; distinct player per lane",
+   "lane": "L3",
+   "kind": "hybrid",
+   "pass": "pre account wipe_session ok; row NEWP PASS (v:gems>=0 = gacha enabled); post account state google_link_state=unavailable; player id differs from every other lane (driver)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "auto enrol",
+    "tutorial with gacha (a11d880e2)",
+    "google flag absent",
+    "lane isolation"
+   ],
+   "gate": true,
+   "script": "t0_boot.steps",
+   "row": "NEWP",
+   "pre_account": [
+    "wipe_session"
+   ],
+   "post_account": {
+    "google_link_state": "guest",
+    "first_launch_choice_shown": false
+   },
+   "fn_post": "distinct_player",
+   "stop": "lane"
+  },
+  {
+   "id": "T0-03.L4",
+   "tier": "T0",
+   "title": "boot gate L4: bridge answers, menu in English, 0 errors",
+   "lane": "L4",
+   "kind": "steps",
+   "pass": "row BOOT PASS: v:menu=true, active:Fight, v:lang=en, log gate 0 errors; ping.dev=true",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "boot"
+   ],
+   "gate": true,
+   "script": "t0_boot.steps",
+   "row": "BOOT",
+   "install": "$DEV_APK",
+   "stop": "lane"
+  },
+  {
+   "id": "T0-04.L4",
+   "tier": "T0",
+   "title": "fresh guest on L4: no first-launch screen (flag absent), tutorial out by cheat, gacha auto-enrolled; distinct player per lane",
+   "lane": "L4",
+   "kind": "hybrid",
+   "pass": "pre account wipe_session ok; row NEWP PASS (v:gems>=0 = gacha enabled); post account state google_link_state=unavailable; player id differs from every other lane (driver)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "auto enrol",
+    "tutorial with gacha (a11d880e2)",
+    "google flag absent",
+    "lane isolation"
+   ],
+   "gate": true,
+   "script": "t0_boot.steps",
+   "row": "NEWP",
+   "pre_account": [
+    "wipe_session"
+   ],
+   "post_account": {
+    "google_link_state": "guest",
+    "first_launch_choice_shown": false
+   },
+   "fn_post": "distinct_player",
+   "stop": "lane"
+  },
+  {
+   "id": "T0-05",
+   "tier": "T0",
+   "title": "prod lane: rc1 base snapshot boots to the menu of its production account",
+   "lane": "L5",
+   "kind": "vision",
+   "pass": "process alive 90 s after launch, no crash in logcat -b crash; vision: menu (not tutorial, not 'update required')",
+   "evidence": [
+    "shot",
+    "logcat",
+    "verdict"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "boot prod"
+   ],
+   "gate": true,
+   "fn": "prod_boot",
+   "build": "rc1",
+   "precondition": "AVD snapshot ag_prod_rc1_base: rc1 installed, tutorial done once by hand on production",
+   "stop": "lane"
+  },
+  {
+   "id": "T1-C01",
+   "tier": "T1",
+   "title": "Single Player match: first shop, x8 applied",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C01 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "Single Player",
+    "speed-ups"
+   ],
+   "gate": true,
+   "script": "t1_core.steps",
+   "row": "C01",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C02",
+   "tier": "T1",
+   "title": "spheres around the hero at school level 2+ (T24)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C02 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "T24"
+   ],
+   "gate": false,
+   "script": "t1_core.steps",
+   "row": "C02",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C03",
+   "tier": "T1",
+   "title": "Blood Pact: half HP, +200 gold, 2 legendary cards (T22)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C03 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "T22"
+   ],
+   "gate": true,
+   "script": "t1_core.steps",
+   "row": "C03",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C04",
+   "tier": "T1",
+   "title": "KO with the free card choice open: clean result, own hero behind it (T18, 273c59706)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C04 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "T18",
+    "273c59706"
+   ],
+   "gate": true,
+   "script": "t1_core.steps",
+   "row": "C04",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C05",
+   "tier": "T1",
+   "title": "Observe shows a live fight (T13)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C05 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "T13"
+   ],
+   "gate": true,
+   "script": "t1_core.steps",
+   "row": "C05",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C06",
+   "tier": "T1",
+   "title": "surrender: own arena kept behind the result (T18)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C06 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "T18"
+   ],
+   "gate": false,
+   "script": "t1_core.steps",
+   "row": "C06",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C07",
+   "tier": "T1",
+   "title": "emoji choices 1.5x and inside the tray (T15, T27)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C07 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "T15",
+    "T27"
+   ],
+   "gate": false,
+   "script": "t1_core.steps",
+   "row": "C07",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C08",
+   "tier": "T1",
+   "title": "a bot answers a human emoji (T25)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C08 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "T25"
+   ],
+   "gate": false,
+   "script": "t1_core.steps",
+   "row": "C08",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C09",
+   "tier": "T1",
+   "title": "Single Player killed: RC-15 at next launch (174d4bd24)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C09 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "RC-15",
+    "reconnect"
+   ],
+   "gate": true,
+   "script": "t1_core.steps",
+   "row": "C09",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C10",
+   "tier": "T1",
+   "title": "Russian menu / hero page (reviewed translations)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row C10 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "localisation ru"
+   ],
+   "gate": false,
+   "script": "t1_core.steps",
+   "row": "C10",
+   "speed": "x8 + Skip State"
+  },
+  {
+   "id": "T1-C11",
+   "tier": "T1",
+   "title": "Google row hidden while account_google_link is absent",
+   "lane": "L1",
+   "kind": "hybrid",
+   "pass": "every wait/expect/check of row C11 in t1_core.steps holds; log gate 0 errors (allow_error lines listed in the row)",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "google flag absent"
+   ],
+   "gate": true,
+   "script": "t1_core.steps",
+   "row": "C11",
+   "speed": "x8 + Skip State",
+   "post_account": {
+    "google_link_state": "unavailable"
+   }
+  },
+  {
+   "id": "T1-S02",
+   "tier": "T1",
+   "title": "background 1-2 s in a fight: no cover",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S02 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 40,
+   "covers": [
+    "reconnect"
+   ],
+   "gate": false,
+   "script": "t1_server.steps",
+   "row": "S02",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S03",
+   "tier": "T1",
+   "title": "background 10 s in a fight: opaque cover, true state after (T23)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S03 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "T23",
+    "reconnect"
+   ],
+   "gate": true,
+   "script": "t1_server.steps",
+   "row": "S03",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S04",
+   "tier": "T1",
+   "title": "background 10 s in the shop: gold and cards kept",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S04 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "reconnect"
+   ],
+   "gate": false,
+   "script": "t1_server.steps",
+   "row": "S04",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S05",
+   "tier": "T1",
+   "title": "Reconnecting strip clear of FIGHT, gold, Random",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S05 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "reconnect UI"
+   ],
+   "gate": false,
+   "script": "t1_server.steps",
+   "row": "S05",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S06",
+   "tier": "T1",
+   "title": "network 11 s off in the shop: strip, back without a menu kick",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S06 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "reconnect"
+   ],
+   "gate": true,
+   "script": "t1_server.steps",
+   "row": "S06",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S07",
+   "tier": "T1",
+   "title": "network 11 s off in a fight: tier 1 badge only, back",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S07 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "reconnect"
+   ],
+   "gate": false,
+   "script": "t1_server.steps",
+   "row": "S07",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S14",
+   "tier": "T1",
+   "title": "network 40 s off in the shop: tier 3 modal, never in a fight",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S14 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 150,
+   "covers": [
+    "reconnect"
+   ],
+   "gate": false,
+   "script": "t1_server.steps",
+   "row": "S14",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S09",
+   "tier": "T1",
+   "title": "background 75 s: reconnect, spheres, purchase, emoji (T24)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S09 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 240,
+   "covers": [
+    "T24",
+    "reconnect"
+   ],
+   "gate": false,
+   "script": "t1_server.steps",
+   "row": "S09",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S08",
+   "tier": "T1",
+   "title": "kill, reopen: Return to match works, no ad over the block (T10, e267fd9ef)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S08 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 150,
+   "covers": [
+    "T10",
+    "reconnect",
+    "ads over block"
+   ],
+   "gate": true,
+   "script": "t1_server.steps",
+   "row": "S08",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S10",
+   "tier": "T1",
+   "title": "surrender: result rows, rewards, menu Last Game (38ed6116e, 399ad9c63, c821b2cc0)",
+   "lane": "L1",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S10 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "rewards",
+    "quests",
+    "mastery",
+    "battle pass xp",
+    "ranked result"
+   ],
+   "gate": true,
+   "script": "t1_server.steps",
+   "row": "S10",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S12",
+   "tier": "T1",
+   "title": "dead-record fault: block clears by itself, RC-01 (b954f1281)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S12 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "reconnect"
+   ],
+   "gate": false,
+   "script": "t1_server.steps",
+   "row": "S12",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S11",
+   "tier": "T1",
+   "title": "kill, reopen, Leave: block gone, FIGHT usable (RC-09)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S11 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 90,
+   "covers": [
+    "reconnect"
+   ],
+   "gate": false,
+   "script": "t1_server.steps",
+   "row": "S11",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T1-S01",
+   "tier": "T1",
+   "title": "solo queue: FIGHT finds a dev-server match, pre-match lobby with hero levels, first shop (T10, fairness)",
+   "lane": "L3",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S01 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 150,
+   "covers": [
+    "T10",
+    "fairness",
+    "matchmaking"
+   ],
+   "gate": true,
+   "script": "t1_server.steps",
+   "row": "Q",
+   "speed": "x1",
+   "needs_server": true,
+   "queue": "solo"
+  },
+  {
+   "id": "T1-S13",
+   "tier": "T1",
+   "title": "background until the match ends: match over + menu within 20 s (T20)",
+   "lane": "L3",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row S13 holds; log gate 0 errors; server_version recorded",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 480,
+   "covers": [
+    "T20",
+    "T26 (known, allowed)"
+   ],
+   "gate": true,
+   "script": "t1_server.steps",
+   "row": "S13",
+   "speed": "x1",
+   "needs_server": true,
+   "on_need_match": "solo_queue",
+   "after": [
+    "T1-S01"
+   ]
+  },
+  {
+   "id": "T1-M17",
+   "tier": "T1",
+   "title": "no trusted country: paid chest follows unknownCountryPaidChests",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M17 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "region rules",
+    "auto enrol"
+   ],
+   "gate": true,
+   "script": "t1_meta.steps",
+   "row": "M17",
+   "speed": "n/a (menu)"
+  },
+  {
+   "id": "T1-M00",
+   "tier": "T1",
+   "title": "setup: country KZ, gems, coins",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M00 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "setup"
+   ],
+   "gate": true,
+   "script": "t1_meta.steps",
+   "row": "M00",
+   "speed": "n/a (menu)",
+   "after": []
+  },
+  {
+   "id": "T1-M01",
+   "tier": "T1",
+   "title": "hero grid rarity frames, green only on ready",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M01 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "hero gacha"
+   ],
+   "gate": true,
+   "script": "t1_meta.steps",
+   "row": "M01",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M02",
+   "tier": "T1",
+   "title": "hero page rarity pill",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M02 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "hero gacha"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M02",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M03",
+   "tier": "T1",
+   "title": "style chip selects, Buy + price, Preview tag whole (T14)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M03 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "T14",
+    "hero style"
+   ],
+   "gate": true,
+   "script": "t1_meta.steps",
+   "row": "M03",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M04",
+   "tier": "T1",
+   "title": "buy a style: Equipped, then Upgrade (T14)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M04 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "T14",
+    "hero style"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M04",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M05",
+   "tier": "T1",
+   "title": "equip a bought style (T14)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M05 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "T14",
+    "hero style"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M05",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M06",
+   "tier": "T1",
+   "title": "style dearer than gems: red price, no-gems popup",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M06 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "hero style"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M06",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M07",
+   "tier": "T1",
+   "title": "chest opened: inventory redraws at once (T19)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M07 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "T19",
+    "hero gacha"
+   ],
+   "gate": true,
+   "script": "t1_meta.steps",
+   "row": "M07",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M08",
+   "tier": "T1",
+   "title": "Upgrade all + stats not stock (T11, T12)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M08 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "T11",
+    "T12",
+    "hero level"
+   ],
+   "gate": true,
+   "script": "t1_meta.steps",
+   "row": "M08",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M09",
+   "tier": "T1",
+   "title": "hero fast purchase",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M09 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "dumps"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "hero fast purchase"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M09",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M10",
+   "tier": "T1",
+   "title": "hero shard shop",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M10 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "hero shard shop"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M10",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M11",
+   "tier": "T1",
+   "title": "hero offers show with prices, nothing bought",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M11 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "hero offers"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M11",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M12",
+   "tier": "T1",
+   "title": "Battle Pass rotation season and pass view",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M12 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "battle pass rotation"
+   ],
+   "gate": true,
+   "script": "t1_meta.steps",
+   "row": "M12",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M13",
+   "tier": "T1",
+   "title": "quests panel",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M13 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "quests"
+   ],
+   "gate": true,
+   "script": "t1_meta.steps",
+   "row": "M13",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M15",
+   "tier": "T1",
+   "title": "hero mastery road (label to confirm)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M15 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "hero mastery"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M15",
+   "speed": "n/a (menu)",
+   "label_unverified": true,
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M14",
+   "tier": "T1",
+   "title": "daily ad chest tile",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M14 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "daily ad chest"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M14",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M19",
+   "tier": "T1",
+   "title": "daily rewards panel",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M19 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "daily rewards"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M19",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M18",
+   "tier": "T1",
+   "title": "gem shop tiles (variant A)",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M18 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "T21 (display)",
+    "gem shop"
+   ],
+   "gate": false,
+   "script": "t1_meta.steps",
+   "row": "M18",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-M16",
+   "tier": "T1",
+   "title": "country BE: paid chest RegionRestricted",
+   "lane": "L2",
+   "kind": "steps",
+   "pass": "every wait/expect/check of row M16 in t1_meta.steps holds; no 'refused:' gacha answer; log gate 0 errors",
+   "evidence": [
+    "shot",
+    "report",
+    "log"
+   ],
+   "duration_s": 45,
+   "covers": [
+    "region rules"
+   ],
+   "gate": true,
+   "script": "t1_meta.steps",
+   "row": "M16",
+   "speed": "n/a (menu)",
+   "after": [
+    "T1-M00"
+   ]
+  },
+  {
+   "id": "T1-L02",
+   "tier": "T1",
+   "title": "Thai spot check (menu, hero page, style tag, settings)",
+   "lane": "L3",
+   "kind": "steps",
+   "pass": "row L02 PASS; vision verdict on every shot (no tofu, nothing cut)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "verdict"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "localisation th"
+   ],
+   "gate": false,
+   "script": "t1_loc.steps",
+   "row": "L02",
+   "vision": true
+  },
+  {
+   "id": "T1-L03",
+   "tier": "T1",
+   "title": "Hindi spot check (menu, hero page, style tag, settings)",
+   "lane": "L3",
+   "kind": "steps",
+   "pass": "row L03 PASS; vision verdict on every shot (no tofu, nothing cut)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "verdict"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "localisation hi"
+   ],
+   "gate": false,
+   "script": "t1_loc.steps",
+   "row": "L03",
+   "vision": true
+  },
+  {
+   "id": "T1-L04",
+   "tier": "T1",
+   "title": "small screen 720x1280 layout",
+   "lane": "L3",
+   "kind": "steps",
+   "pass": "row L04 PASS; vision verdict on every shot (no tofu, nothing cut)",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "verdict"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "small screen",
+    "T28 (known)"
+   ],
+   "gate": false,
+   "script": "t1_loc.steps",
+   "row": "L04",
+   "vision": true,
+   "pre_adb": [
+    "shell wm size 720x1280",
+    "shell wm density 320"
+   ],
+   "post_adb": [
+    "shell wm size reset",
+    "shell wm density reset"
+   ]
+  },
+  {
+   "id": "T2-01",
+   "tier": "T2",
+   "title": "LOBBY4: four dev lanes queue together and land in one match (4 humans + bots)",
+   "lane": "L1+L2+L3+L4",
+   "kind": "sync_queue",
+   "pass": "row Q PASS on all four; the same Edgegap endpoint in each lane's logcat; four distinct seats in the dumps",
+   "evidence": [
+    "report",
+    "logcat",
+    "file:lobby.json"
+   ],
+   "duration_s": 150,
+   "covers": [
+    "matchmaking together",
+    "multi-human match"
+   ],
+   "gate": true,
+   "script": "t1_server.steps",
+   "row": "Q",
+   "lanes": [
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+   ],
+   "needs_server": true
+  },
+  {
+   "id": "T2-P2",
+   "tier": "T2",
+   "title": "host killed and rejoins from the menu; guest a round later undisturbed",
+   "lane": "L3+L2",
+   "kind": "pair",
+   "pass": "row P2 PASS on host (t2_host.steps) and guest (t2_guest.steps); same endpoint on both before the row",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 200,
+   "covers": [
+    "reconnect",
+    "two humans",
+    "rejoin from menu"
+   ],
+   "gate": true,
+   "host": "L3",
+   "guest": "L2",
+   "host_script": "t2_host.steps",
+   "guest_script": "t2_guest.steps",
+   "row": "P2",
+   "needs_server": true,
+   "after": [
+    "T2-01"
+   ],
+   "on_need_match": "blocked",
+   "speed": "x1"
+  },
+  {
+   "id": "T2-P4",
+   "tier": "T2",
+   "title": "host gives up and observes; guest plays on (elimination and spectating)",
+   "lane": "L3+L2",
+   "kind": "pair",
+   "pass": "row P4 PASS on host (t2_host.steps) and guest (t2_guest.steps); same endpoint on both before the row",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "logcat"
+   ],
+   "duration_s": 200,
+   "covers": [
+    "reconnect",
+    "two humans",
+    "T13",
+    "T18"
+   ],
+   "gate": true,
+   "host": "L3",
+   "guest": "L2",
+   "host_script": "t2_host.steps",
+   "guest_script": "t2_guest.steps",
+   "row": "P4",
+   "needs_server": true,
+   "after": [
+    "T2-01"
+   ],
+   "on_need_match": "blocked",
+   "speed": "x1"
+  },
+  {
+   "id": "T2-TP1",
+   "tier": "T2",
+   "title": "leaderboard shows both humans with their heroes",
+   "lane": "L3+L2",
+   "kind": "external",
+   "pass": "two_players.py result.json part T1 status PASS (its assertions are the pass condition)",
+   "evidence": [
+    "shot",
+    "file:result.json",
+    "logcat"
+   ],
+   "duration_s": 780,
+   "covers": [
+    "two humans"
+   ],
+   "gate": false,
+   "tool": "two_players.py",
+   "part": "T1",
+   "after": [
+    "T2-P4"
+   ],
+   "needs_server": true,
+   "speed": "x1",
+   "queue": "pair_external",
+   "known_issue": "KNOWN-1: OperationCanceledException from LinkAvailabilityChecker on cold relaunch fails T8 (bug, not a test flake)",
+   "host": "L3",
+   "guest": "L2"
+  },
+  {
+   "id": "T2-TP2",
+   "tier": "T2",
+   "title": "paired fight: both clients agree on round, winner and HP (matchmaking together)",
+   "lane": "L3+L2",
+   "kind": "external",
+   "pass": "two_players.py result.json part T2 status PASS (its assertions are the pass condition)",
+   "evidence": [
+    "shot",
+    "file:result.json",
+    "logcat"
+   ],
+   "duration_s": 0,
+   "covers": [
+    "matchmaking together"
+   ],
+   "gate": true,
+   "tool": "two_players.py",
+   "part": "T2",
+   "after": [
+    "T2-P4"
+   ],
+   "needs_server": true,
+   "speed": "x1",
+   "queue": "pair_external",
+   "derived_from": "T2-TP1",
+   "known_issue": "KNOWN-1: OperationCanceledException from LinkAvailabilityChecker on cold relaunch fails T8 (bug, not a test flake)",
+   "host": "L3",
+   "guest": "L2"
+  },
+  {
+   "id": "T2-TP3",
+   "tier": "T2",
+   "title": "human-to-human emoji both ways (T16 informative, not fixed in 1.0.4)",
+   "lane": "L3+L2",
+   "kind": "external",
+   "pass": "two_players.py result.json part T3 status PASS (its assertions are the pass condition)",
+   "evidence": [
+    "shot",
+    "file:result.json",
+    "logcat"
+   ],
+   "duration_s": 0,
+   "covers": [
+    "T16"
+   ],
+   "gate": false,
+   "tool": "two_players.py",
+   "part": "T3",
+   "after": [
+    "T2-P4"
+   ],
+   "needs_server": true,
+   "speed": "x1",
+   "queue": "pair_external",
+   "derived_from": "T2-TP1",
+   "known_issue": "KNOWN-1: OperationCanceledException from LinkAvailabilityChecker on cold relaunch fails T8 (bug, not a test flake)",
+   "host": "L3",
+   "guest": "L2"
+  },
+  {
+   "id": "T2-TP4",
+   "tier": "T2",
+   "title": "A 10 s in background during a fight, B undisturbed",
+   "lane": "L3+L2",
+   "kind": "external",
+   "pass": "two_players.py result.json part T4 status PASS (its assertions are the pass condition)",
+   "evidence": [
+    "shot",
+    "file:result.json",
+    "logcat"
+   ],
+   "duration_s": 0,
+   "covers": [
+    "reconnect"
+   ],
+   "gate": false,
+   "tool": "two_players.py",
+   "part": "T4",
+   "after": [
+    "T2-P4"
+   ],
+   "needs_server": true,
+   "speed": "x1",
+   "queue": "pair_external",
+   "derived_from": "T2-TP1",
+   "known_issue": "KNOWN-1: OperationCanceledException from LinkAvailabilityChecker on cold relaunch fails T8 (bug, not a test flake)",
+   "host": "L3",
+   "guest": "L2"
+  },
+  {
+   "id": "T2-TP5",
+   "tier": "T2",
+   "title": "A loses the network 11 s in a fight: reconnect mid-match",
+   "lane": "L3+L2",
+   "kind": "external",
+   "pass": "two_players.py result.json part T5 status PASS (its assertions are the pass condition)",
+   "evidence": [
+    "shot",
+    "file:result.json",
+    "logcat"
+   ],
+   "duration_s": 0,
+   "covers": [
+    "reconnect mid-match"
+   ],
+   "gate": true,
+   "tool": "two_players.py",
+   "part": "T5",
+   "after": [
+    "T2-P4"
+   ],
+   "needs_server": true,
+   "speed": "x1",
+   "queue": "pair_external",
+   "derived_from": "T2-TP1",
+   "known_issue": "KNOWN-1: OperationCanceledException from LinkAvailabilityChecker on cold relaunch fails T8 (bug, not a test flake)",
+   "host": "L3",
+   "guest": "L2"
+  },
+  {
+   "id": "T2-TP6",
+   "tier": "T2",
+   "title": "A force-stopped and relaunched: rejoin from the menu",
+   "lane": "L3+L2",
+   "kind": "external",
+   "pass": "two_players.py result.json part T6 status PASS (its assertions are the pass condition)",
+   "evidence": [
+    "shot",
+    "file:result.json",
+    "logcat"
+   ],
+   "duration_s": 0,
+   "covers": [
+    "kill and return",
+    "rejoin from menu"
+   ],
+   "gate": true,
+   "tool": "two_players.py",
+   "part": "T6",
+   "after": [
+    "T2-P4"
+   ],
+   "needs_server": true,
+   "speed": "x1",
+   "queue": "pair_external",
+   "derived_from": "T2-TP1",
+   "known_issue": "KNOWN-1: OperationCanceledException from LinkAvailabilityChecker on cold relaunch fails T8 (bug, not a test flake)",
+   "host": "L3",
+   "guest": "L2"
+  },
+  {
+   "id": "T2-TP7",
+   "tier": "T2",
+   "title": "A gives up, result, Observe B: elimination and spectating",
+   "lane": "L3+L2",
+   "kind": "external",
+   "pass": "two_players.py result.json part T7 status PASS (its assertions are the pass condition)",
+   "evidence": [
+    "shot",
+    "file:result.json",
+    "logcat"
+   ],
+   "duration_s": 0,
+   "covers": [
+    "elimination and spectating",
+    "T13"
+   ],
+   "gate": true,
+   "tool": "two_players.py",
+   "part": "T7",
+   "after": [
+    "T2-P4"
+   ],
+   "needs_server": true,
+   "speed": "x1",
+   "queue": "pair_external",
+   "derived_from": "T2-TP1",
+   "known_issue": "KNOWN-1: OperationCanceledException from LinkAvailabilityChecker on cold relaunch fails T8 (bug, not a test flake)",
+   "host": "L3",
+   "guest": "L2"
+  },
+  {
+   "id": "T2-TP8",
+   "tier": "T2",
+   "title": "pairing rule and zero KeyNotFoundException over both logcats (T10)",
+   "lane": "L3+L2",
+   "kind": "external",
+   "pass": "two_players.py result.json part T8 status PASS (its assertions are the pass condition)",
+   "evidence": [
+    "shot",
+    "file:result.json",
+    "logcat"
+   ],
+   "duration_s": 0,
+   "covers": [
+    "T10"
+   ],
+   "gate": true,
+   "tool": "two_players.py",
+   "part": "T8",
+   "after": [
+    "T2-P4"
+   ],
+   "needs_server": true,
+   "speed": "x1",
+   "queue": "pair_external",
+   "derived_from": "T2-TP1",
+   "known_issue": "KNOWN-1: OperationCanceledException from LinkAvailabilityChecker on cold relaunch fails T8 (bug, not a test flake)",
+   "host": "L3",
+   "guest": "L2"
+  },
+  {
+   "id": "T3-A1",
+   "tier": "T3",
+   "title": "first-launch choice once, guest path into the tutorial",
+   "lane": "L3",
+   "kind": "hybrid",
+   "pass": "row A1 of t3_account.steps PASS and the post account state matches",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "script": "t3_account.steps",
+   "row": "A1",
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4",
+   "pre_account": [
+    "wipe_session"
+   ],
+   "post_account": {
+    "google_link_state": "guest",
+    "first_launch_choice_shown": false
+   }
+  },
+  {
+   "id": "T3-A2",
+   "tier": "T3",
+   "title": "choice never again after relaunch",
+   "lane": "L3",
+   "kind": "hybrid",
+   "pass": "row A2 of t3_account.steps PASS and the post account state matches",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "script": "t3_account.steps",
+   "row": "A2",
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4"
+  },
+  {
+   "id": "T3-A3",
+   "tier": "T3",
+   "title": "Settings guest row",
+   "lane": "L3",
+   "kind": "hybrid",
+   "pass": "row A3 of t3_account.steps PASS and the post account state matches",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "script": "t3_account.steps",
+   "row": "A3",
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4"
+  },
+  {
+   "id": "T3-A4",
+   "tier": "T3",
+   "title": "no row in in-match settings",
+   "lane": "L3",
+   "kind": "hybrid",
+   "pass": "row A4 of t3_account.steps PASS and the post account state matches",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "script": "t3_account.steps",
+   "row": "A4",
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4"
+  },
+  {
+   "id": "T3-A5",
+   "tier": "T3",
+   "title": "row grey while a match is alive",
+   "lane": "L3",
+   "kind": "hybrid",
+   "pass": "row A5 of t3_account.steps PASS and the post account state matches",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "script": "t3_account.steps",
+   "row": "A5",
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4",
+   "on_need_match": "solo_queue"
+  },
+  {
+   "id": "T3-A6",
+   "tier": "T3",
+   "title": "Google sheet cancelled with Back: silent, choice screen intact",
+   "lane": "L3",
+   "kind": "hybrid",
+   "pass": "row A6 of t3_account.steps PASS and the post account state matches",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "script": "t3_account.steps",
+   "row": "A6",
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4",
+   "pre_account": [
+    "wipe_session"
+   ]
+  },
+  {
+   "id": "T3-A7",
+   "tier": "T3",
+   "title": "no internet: no-connection popup on the row",
+   "lane": "L3",
+   "kind": "hybrid",
+   "pass": "row A7 of t3_account.steps PASS and the post account state matches",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "script": "t3_account.steps",
+   "row": "A7",
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4"
+  },
+  {
+   "id": "T3-A8",
+   "tier": "T3",
+   "title": "first-launch screen in Thai on 720x1280",
+   "lane": "L3",
+   "kind": "hybrid",
+   "pass": "row A8 of t3_account.steps PASS and the post account state matches",
+   "evidence": [
+    "shot",
+    "report",
+    "log",
+    "state"
+   ],
+   "duration_s": 120,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "script": "t3_account.steps",
+   "row": "A8",
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4",
+   "pre_steps_lang": "th",
+   "pre_account": [
+    "wipe_session"
+   ],
+   "pre_adb": [
+    "shell wm size 720x1280",
+    "shell wm density 320"
+   ],
+   "post_adb": [
+    "shell wm size reset",
+    "shell wm density reset"
+   ]
+  },
+  {
+   "id": "T3-R1",
+   "tier": "T3",
+   "title": "3b: new Google account at first launch: linked, toast Ui.Account.FirstLaunch.Linked, tutorial starts",
+   "lane": "L4",
+   "kind": "manual",
+   "pass": "agent drives the steps (TEST_PLAN T3); probes: account state fields, player id from logcat, dump gems/coins before/after",
+   "evidence": [
+    "shot",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 180,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4; a real Google test account typed on the emulator by the agent (never logged)"
+  },
+  {
+   "id": "T3-R2",
+   "tier": "T3",
+   "title": "3a: same account after wipe_session: saved player, tutorial skipped, toast Ui.Account.WelcomeBack; relaunch: no toast",
+   "lane": "L4",
+   "kind": "manual",
+   "pass": "agent drives the steps (TEST_PLAN T3); probes: account state fields, player id from logcat, dump gems/coins before/after",
+   "evidence": [
+    "shot",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 180,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4; a real Google test account typed on the emulator by the agent (never logged)"
+  },
+  {
+   "id": "T3-R3",
+   "tier": "T3",
+   "title": "Settings link of a guest: toast Ui.Account.LinkSuccess, row Linked, same player id",
+   "lane": "L4",
+   "kind": "manual",
+   "pass": "agent drives the steps (TEST_PLAN T3); probes: account state fields, player id from logcat, dump gems/coins before/after",
+   "evidence": [
+    "shot",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 180,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4; a real Google test account typed on the emulator by the agent (never logged)"
+  },
+  {
+   "id": "T3-R4",
+   "tier": "T3",
+   "title": "conflict popup: Cancel keeps the guest (player id unchanged)",
+   "lane": "L4",
+   "kind": "manual",
+   "pass": "agent drives the steps (TEST_PLAN T3); probes: account state fields, player id from logcat, dump gems/coins before/after",
+   "evidence": [
+    "shot",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 180,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4; a real Google test account typed on the emulator by the agent (never logged)"
+  },
+  {
+   "id": "T3-R5",
+   "tier": "T3",
+   "title": "conflict popup: Load restarts into the saved player (player id = the linked one, coins/heroes equal)",
+   "lane": "L4",
+   "kind": "manual",
+   "pass": "agent drives the steps (TEST_PLAN T3); probes: account state fields, player id from logcat, dump gems/coins before/after",
+   "evidence": [
+    "shot",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 180,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4; a real Google test account typed on the emulator by the agent (never logged)"
+  },
+  {
+   "id": "T3-R6",
+   "tier": "T3",
+   "title": "new phone: L3 signs in with the account linked on L4; same player id, same wallet",
+   "lane": "L4",
+   "kind": "manual",
+   "pass": "agent drives the steps (TEST_PLAN T3); probes: account state fields, player id from logcat, dump gems/coins before/after",
+   "evidence": [
+    "shot",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 180,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4; a real Google test account typed on the emulator by the agent (never logged)"
+  },
+  {
+   "id": "T3-R7",
+   "tier": "T3",
+   "title": "boot with a lost session and Auth.GoogleLinked=1: the sheet opens once, no silent new guest",
+   "lane": "L4",
+   "kind": "manual",
+   "pass": "agent drives the steps (TEST_PLAN T3); probes: account state fields, player id from logcat, dump gems/coins before/after",
+   "evidence": [
+    "shot",
+    "state",
+    "file:player_ids.json"
+   ],
+   "duration_s": 180,
+   "covers": [
+    "google sign-in"
+   ],
+   "gate": false,
+   "blocked_until": "account_google_link enabled in development with webClientId; dev build 16dec-7 (3432fe6d7); Google Play system image on L4; a real Google test account typed on the emulator by the agent (never logged)"
+  },
+  {
+   "id": "T5-U01",
+   "tier": "T5",
+   "title": "rc1 -> rc2 over-install on production: progress kept",
+   "lane": "L5",
+   "kind": "vision",
+   "pass": "adb install -r Success; dumpsys package: firstInstallTime unchanged, lastUpdateTime changed, versionName 1.0.4; vision: same nickname, coins, gems, hero levels as the rc1 screenshot; no tutorial",
+   "evidence": [
+    "shot",
+    "file:package_before.txt",
+    "file:package_after.txt",
+    "verdict"
+   ],
+   "duration_s": 180,
+   "covers": [
+    "upgrade path prod"
+   ],
+   "gate": true,
+   "fn": "prod_upgrade",
+   "after": [
+    "T0-05"
+   ],
+   "apk": "$PROD_APK"
+  },
+  {
+   "id": "T4-P02",
+   "tier": "T4",
+   "title": "production indicators: release, no bridge, no cheats",
+   "lane": "L5",
+   "kind": "driver",
+   "pass": "run-as answers 'not debuggable'; no '[DeviceBridge] listening' in logcat; port 47800 gives no answer; vision: no cheat toggle, leaderboard with many real players",
+   "evidence": [
+    "shot",
+    "logcat",
+    "verdict"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "production gate"
+   ],
+   "gate": true,
+   "fn": "prod_indicators",
+   "after": [
+    "T5-U01"
+   ],
+   "needs_server": false,
+   "speed": "x1 (production)"
+  },
+  {
+   "id": "T4-P03",
+   "tier": "T4",
+   "title": "Remote Config features visible: chests, daily ad chest, Battle Pass season 9, quests, offers, mastery",
+   "lane": "L5",
+   "kind": "vision",
+   "pass": "vision checklist of the menu screenshots (scrolled): every feature tile present",
+   "evidence": [
+    "shot",
+    "logcat",
+    "verdict"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "production gate"
+   ],
+   "gate": true,
+   "fn": "prod_menu_tour",
+   "after": [
+    "T5-U01"
+   ],
+   "needs_server": false,
+   "speed": "x1 (production)"
+  },
+  {
+   "id": "T4-P04",
+   "tier": "T4",
+   "title": "shop read-only: gem tiles, no first-purchase ribbon (flag off), prices or N/A, nothing bought",
+   "lane": "L5",
+   "kind": "vision",
+   "pass": "vision: 5 gem tiles with amounts, no 'FIRST PURCHASE' ribbon, chest prices 250/450/2,250 gems; the game is not blocked when the store has no prices (6673a46ee)",
+   "evidence": [
+    "shot",
+    "logcat",
+    "verdict"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "production gate"
+   ],
+   "gate": true,
+   "fn": "prod_shop",
+   "after": [
+    "T5-U01"
+   ],
+   "needs_server": false,
+   "speed": "x1 (production)"
+  },
+  {
+   "id": "T4-P05",
+   "tier": "T4",
+   "title": "one full Ranked match on 1.0.4-prod to the end screen (x1, played passively)",
+   "lane": "L5",
+   "kind": "vision",
+   "pass": "FIGHT tapped (harvested coordinates); frames every 20 s; vision: lobby, fights, result screen with place; total time recorded; no crash",
+   "evidence": [
+    "shot",
+    "logcat",
+    "verdict"
+   ],
+   "duration_s": 600,
+   "covers": [
+    "production gate"
+   ],
+   "gate": true,
+   "fn": "prod_match",
+   "after": [
+    "T5-U01"
+   ],
+   "needs_server": true,
+   "speed": "x1 (production)"
+  },
+  {
+   "id": "T4-P06",
+   "tier": "T4",
+   "title": "rewards arrive: menu Last Game panel, coins / rating / Battle Pass XP changed",
+   "lane": "L5",
+   "kind": "vision",
+   "pass": "vision: Last Game shows this match; top-bar numbers differ from the pre-match screenshot as the result screen said",
+   "evidence": [
+    "shot",
+    "logcat",
+    "verdict"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "production gate"
+   ],
+   "gate": true,
+   "fn": "prod_rewards",
+   "after": [
+    "T5-U01"
+   ],
+   "needs_server": false,
+   "speed": "x1 (production)"
+  },
+  {
+   "id": "T4-P07",
+   "tier": "T4",
+   "title": "relaunch keeps progress",
+   "lane": "L5",
+   "kind": "vision",
+   "pass": "force-stop, launch; vision: same numbers as after P06, no tutorial, no login",
+   "evidence": [
+    "shot",
+    "logcat",
+    "verdict"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "production gate"
+   ],
+   "gate": true,
+   "fn": "prod_relaunch",
+   "after": [
+    "T5-U01"
+   ],
+   "needs_server": false,
+   "speed": "x1 (production)"
+  },
+  {
+   "id": "T4-P08",
+   "tier": "T4",
+   "title": "no crash or ANR on the production lane",
+   "lane": "L5",
+   "kind": "driver",
+   "pass": "logcat -b crash empty for com.dreamcore.autoknights; no 'ANR in com.dreamcore' in the lane logcat",
+   "evidence": [
+    "shot",
+    "logcat"
+   ],
+   "duration_s": 60,
+   "covers": [
+    "production gate"
+   ],
+   "gate": true,
+   "fn": "prod_crashscan",
+   "after": [
+    "T5-U01"
+   ],
+   "needs_server": false,
+   "speed": "x1 (production)"
+  },
+  {
+   "id": "T5-U03",
+   "tier": "T5",
+   "title": "store 1.0.3 (Play Store install) -> rc2 over-install",
+   "lane": "L5",
+   "kind": "manual",
+   "pass": "adb install -r Success and progress kept; INSTALL_FAILED_UPDATE_INCOMPATIBLE = BLOCKED (Play app signing key differs: only the internal testing track can prove this path)",
+   "evidence": [
+    "shot",
+    "file:install_output.txt"
+   ],
+   "duration_s": 300,
+   "covers": [
+    "upgrade path store"
+   ],
+   "gate": false,
+   "blocked_until": "a Google account on a Play Store AVD to install the live 1.0.3 (normal play, no purchase)"
+  }
+ ]
+}
