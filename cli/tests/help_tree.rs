@@ -9,10 +9,25 @@ fn bin(home: &std::path::Path) -> Command {
     c
 }
 
-fn scratch(name: &str) -> std::path::PathBuf {
+/// A scratch HOME unique per test (pid + name), removed on drop.
+struct Scratch(std::path::PathBuf);
+impl std::ops::Deref for Scratch {
+    type Target = std::path::Path;
+    fn deref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scratch(name: &str) -> Scratch {
     let d = std::env::temp_dir().join(format!("ub-help-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
     let _ = std::fs::create_dir_all(&d);
-    d
+    Scratch(d)
 }
 
 fn paths(home: &std::path::Path) -> Vec<String> {
