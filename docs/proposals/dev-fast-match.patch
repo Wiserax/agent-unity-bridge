@@ -18,10 +18,10 @@ diff -ruN a/Assets/Scripts/Dev/DeviceBridge/DeviceBridgeSmoke.cs b/Assets/Script
  			case "reset":
  				DeviceBridgeSignals.Reset();
  				return DeviceBridgeCommands.Ok(cmd, started, new JObject { ["reset"] = "emoji counters" });
-@@ -786,6 +787,28 @@
+@@ -785,6 +786,28 @@
+ 		}
  	}
  
- 	/// <summary>A Single Player match against bots, started as the editor's Single Player cheat does (no matchmaker, no server).</summary>
 +	/// <summary>
 +	/// Dev fast test mode on a dedicated-server match: "scale" (0.25-20) or "skip" (the state timer to 0). The server applies it
 +	/// only when DevMatchControl.Allowed there; the answer cannot tell, so callers check the effect (timescale in state, phase).
@@ -44,9 +44,9 @@ diff -ruN a/Assets/Scripts/Dev/DeviceBridge/DeviceBridgeSmoke.cs b/Assets/Script
 +		}
 +	}
 +
+ 	/// <summary>A Single Player match against bots, started as the editor's Single Player cheat does (no matchmaker, no server).</summary>
  	private static JObject Single()
  	{
- 		if (!GameStateProbe.IsMenu()) return new JObject { ["error"] = "single starts from the menu" };
 diff -ruN a/Assets/Scripts/Gameplay/Battle/BattleState/BattleStateHolder.cs b/Assets/Scripts/Gameplay/Battle/BattleState/BattleStateHolder.cs
 --- a/Assets/Scripts/Gameplay/Battle/BattleState/BattleStateHolder.cs
 +++ b/Assets/Scripts/Gameplay/Battle/BattleState/BattleStateHolder.cs
@@ -92,7 +92,7 @@ diff -ruN a/Assets/Scripts/Gameplay/Battle/BattleState/BattleStateHolder.cs b/As
 diff -ruN a/Assets/Scripts/Gameplay/Battle/BattleState/DevMatchControl.cs b/Assets/Scripts/Gameplay/Battle/BattleState/DevMatchControl.cs
 --- a/Assets/Scripts/Gameplay/Battle/BattleState/DevMatchControl.cs
 +++ b/Assets/Scripts/Gameplay/Battle/BattleState/DevMatchControl.cs
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,66 @@
 +using System;
 +using Dreamcore.Integrations;
 +using UnityEngine;
@@ -126,8 +126,23 @@ diff -ruN a/Assets/Scripts/Gameplay/Battle/BattleState/DevMatchControl.cs b/Asse
 +		public static float ClampScale(float value) =>
 +			float.IsNaN(value) || float.IsInfinity(value) ? 1f : Mathf.Clamp(value, MinScale, MaxScale);
 +
-+		/// <summary>Keeps one frame step at about 1/60 s of game time at high scales (Unity caps a frame at maximumDeltaTime).</summary>
-+		public static float MaximumDeltaTime(float scale) => Mathf.Max(0.3333333f, scale / 60f);
++		public const float DefaultMaximumDeltaTime = 0.3333333f;
++		/// <summary>FishNet raises a UNITY_SERVER frame rate of "maximum" to TickRate + 1 (30 + 1); used when targetFrameRate is not set.</summary>
++		public const int FallbackServerFrameRate = 31;
++		public const float FrameJitterHeadroom = 1.5f;
++
++		/// <summary>
++		/// Unity caps the game time one frame may advance (and so the FixedUpdate catch-up) at maximumDeltaTime, 1/3 s by default.
++		/// A server frame lasts 1/targetFrameRate real seconds (31 fps: FishNet's TickRate + 1) and advances scale times that
++		/// in game time, so the cap must be at least scale * frame time, with headroom for a slow frame. With the default cap the
++		/// server tops out near x10 (0.333 * 31) and physics falls behind the state timers above that. Below that the result is
++		/// the Unity default, so low scales (and scale 1, which restores it) change nothing.
++		/// </summary>
++		public static float MaximumDeltaTime(float scale)
++		{
++			int frameRate = Application.targetFrameRate > 0 ? Application.targetFrameRate : FallbackServerFrameRate;
++			return Mathf.Max(DefaultMaximumDeltaTime, scale * FrameJitterHeadroom / frameRate);
++		}
 +
 +		private static bool Resolve()
 +		{

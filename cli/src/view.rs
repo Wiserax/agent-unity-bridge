@@ -14,7 +14,15 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Panel layout: `Row` (4x1, one row up to four lanes; best for portrait phones) or `TwoByTwo`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Grid {
+    Row,
+    TwoByTwo,
+}
+
 pub struct ViewCfg {
+    pub grid: Grid,
     pub port: u16,
     /// lane name -> adb serial, in display order
     pub lanes: BTreeMap<String, String>,
@@ -37,9 +45,17 @@ pub fn parse_lanes(spec: &str) -> Result<BTreeMap<String, String>, String> {
     Ok(m)
 }
 
-pub fn page(lanes: &BTreeMap<String, String>) -> String {
+/// Columns for n lanes: a single row (1, 2, 3, 4 columns), or with 2x2 two columns from three lanes on.
+pub fn grid_cols(n: usize, grid: Grid) -> usize {
+    match grid {
+        Grid::Row => n.clamp(1, 4),
+        Grid::TwoByTwo => n.clamp(1, 2),
+    }
+}
+
+pub fn page(lanes: &BTreeMap<String, String>, grid: Grid) -> String {
     let names: Vec<String> = lanes.keys().cloned().collect();
-    let cols = if names.len() <= 2 { names.len().max(1) } else if names.len() == 3 { 3 } else { 4 };
+    let cols = grid_cols(names.len(), grid);
     let panels: String = names.iter().map(|n| format!(
         "<div class=p><div class=s id=s_{n}>{n}: ...</div><img id=i_{n} alt='{n}'></div>")).collect();
     format!(r#"<!DOCTYPE html><html><head><meta charset=utf-8><title>lanes</title><style>
@@ -80,7 +96,7 @@ fn frame(cache: &Cache, lane: &str, serial: &str, min_ms: u64) -> Option<Vec<u8>
             return Some(b.clone());
         }
     }
-    let out = std::process::Command::new("adb").args(["-s", serial, "exec-out", "screencap", "-p"]).stdin(std::process::Stdio::null())
+    let out = crate::device::adb_command().ok()?.args(["-s", serial, "exec-out", "screencap", "-p"]).stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null()).output().ok()?;
     if !out.status.success() || !out.stdout.starts_with(b"\x89PNG") {
         return None;
@@ -139,7 +155,7 @@ pub fn serve(cfg: ViewCfg, open: bool) -> i32 {
         }
         let _ = c.arg(&url).spawn();
     }
-    let html = Arc::new(page(&cfg.lanes));
+    let html = Arc::new(page(&cfg.lanes, cfg.grid));
     let cfg = Arc::new(cfg);
     let cache: Cache = Arc::new(Mutex::new(BTreeMap::new()));
     for s in listener.incoming().flatten() {
@@ -164,17 +180,25 @@ mod tests {
     #[test]
     fn page_has_one_panel_per_lane() {
         let m = parse_lanes("L1=a,L2=b,L3=c").unwrap();
-        let p = page(&m);
+        let p = page(&m, Grid::Row);
         assert_eq!(p.matches("<img id=i_").count(), 3);
         assert!(p.contains("repeat(3,1fr)"));
+    }
+
+    #[test]
+    fn four_lanes_are_one_row_unless_2x2() {
+        let m = parse_lanes("L1=a,L2=b,L3=c,L4=d").unwrap();
+        assert!(page(&m, Grid::Row).contains("repeat(4,1fr)"));
+        assert!(page(&m, Grid::TwoByTwo).contains("repeat(2,1fr)"));
+        assert_eq!((grid_cols(1, Grid::Row), grid_cols(3, Grid::TwoByTwo)), (1, 2));
     }
 
     #[test]
     fn serves_page_and_status_without_devices() {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
-        let cfg = ViewCfg { port, lanes: parse_lanes("L1=emulator-59990").unwrap(), out: None, min_frame_ms: 500 };
-        let html = page(&cfg.lanes);
+        let cfg = ViewCfg { port, lanes: parse_lanes("L1=emulator-59990").unwrap(), out: None, min_frame_ms: 500, grid: Grid::Row };
+        let html = page(&cfg.lanes, cfg.grid);
         let cache: Cache = Arc::new(Mutex::new(BTreeMap::new()));
         let t = std::thread::spawn(move || {
             for _ in 0..2 {

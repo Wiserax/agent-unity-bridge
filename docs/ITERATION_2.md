@@ -174,13 +174,30 @@ compiled).
 
 ## 8. Editor quick wins (Mac feedback)
 
-- Done: the "not ticked" note waits 240 s for `execute`, `run-tests` and `refresh` (IL2CPP builds take 2-7 min), 30 s
+- Done: the "not ticked" note waits 240 s for `execute`, `run-tests`, `refresh` and `run` (IL2CPP builds take 2-7 min; the Mac builds APKs with `run build-android.cs`), 30 s
   for the rest; the polling tip for `execute` keys on the method and its argument.
 - Already documented since 5 Dec (COMMANDS.md, run): leading `using` lines are allowed, a full `AebSnippet` class needs its
   own. The Mac's "using is forbidden" line likely came from an older install; to check on the Mac with `unity-bridge --version`.
 - Designed: `list-tests [EditMode|PlayMode]` (TestRunnerApi.RetrieveTestList in the package, one JSON list) and a 1-2 s
   settle after scene-creating EditMode fixtures in the package's test runner. Both need the C# package and an editor
   to test; not done tonight because no editor may be started here.
+
+## 8b. Fixes after the Mac's acceptance (17 Dec)
+
+- `--version`, `-V`, `version`: `unity-bridge 2.1.0 (git SHA, built DATE)`; the invalid-choice hint and `--help` list `device`, `suite`, `lanes`, `version`.
+- Every command at every level takes `--help` / `-h` (exit 0), including `lanes view` and `suite -h`; `cli/tests/help_tree.rs`
+  walks the tree (`unity-bridge --list-commands` prints it) and fails on any exception.
+- adb is found by one resolver for the whole CLI: `--adb-path PATH` (device, suite run, lanes view; `--adb` on `device` already
+  means "adb mode"), `$ADB`, `$ANDROID_HOME|$ANDROID_SDK_ROOT/platform-tools/adb`, `~/Library/Android/sdk/platform-tools/adb`,
+  `~/Android/Sdk/platform-tools/adb`, then PATH. A flag or `$ADB` pointing at no file is an error; when nothing is found the
+  error lists everything tried.
+- Host ports: before `adb forward`, `adb forward --list` is read; a port already forwarded to another serial fails with the
+  owner named, it is never taken over (`suite run` checks every lane before the first row, and refuses two lanes on one port).
+  `suite run --port-base N`: lane i (in lane order among the lanes of the run) uses host port N+i, whatever the plan says;
+  the device side stays 47800. Port 47800 held by something that is not an adb forward (a Play-mode editor) is still reported
+  by adb's own bind error, not by the pre-check.
+- `lanes view`: four lanes are one row (4x1, as the Mac prefers for portrait phones); `--grid 2x2` for a 2x2 grid.
+- `dev-fast-match`: the `maximumDeltaTime` formula was a no-op and is corrected, with the reviewer's other points (see the proposal).
 
 ## 9. Competitors
 

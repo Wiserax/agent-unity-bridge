@@ -925,8 +925,8 @@ impl Lane {
         let _ = self.adb(&["logcat", "-c"], 15.0);
         if let Ok(f) = fs::OpenOptions::new().create(true).append(true).open(&self.logcat_path) {
             let f2 = f.try_clone().ok();
-            self.logcat = Command::new("adb").args(["-s", &self.serial, "logcat", "-v", "threadtime"]).stdin(Stdio::null())
-                .stdout(f).stderr(f2.map(Stdio::from).unwrap_or_else(Stdio::null)).spawn().ok();
+            self.logcat = device::adb_command().ok().and_then(|mut c| c.args(["-s", &self.serial, "logcat", "-v", "threadtime"]).stdin(Stdio::null())
+                .stdout(f).stderr(f2.map(Stdio::from).unwrap_or_else(Stdio::null)).spawn().ok());
         }
     }
 
@@ -1016,6 +1016,21 @@ pub struct RunArgs {
     pub snapshot: Option<String>,
     pub window: bool,
     pub shutdown: bool,
+    /// `--port-base N`: the active lanes get host ports N, N+1, ... in lane order (instead of the plan's ports).
+    pub port_base: Option<u16>,
+}
+
+/// Applies `--port-base`: lane i (position among the active lanes, in name order) gets base+i.
+pub fn apply_port_base(plan: &mut Plan, active: &[String], base: u16) -> Result<(), String> {
+    if (base as usize) + active.len() > 65535 {
+        return Err(format!("--port-base {base} with {} lanes runs past port 65535", active.len()));
+    }
+    for (i, name) in active.iter().enumerate() {
+        if let Some(l) = plan.lanes.get_mut(name) {
+            l.port = base + i as u16;
+        }
+    }
+    Ok(())
 }
 
 pub struct Shared {
@@ -1936,7 +1951,7 @@ fn devbridge_shim(out: &Path) -> PathBuf {
 
 /// The whole run: lanes online (booted from AVDs when asked), T0-01, one thread per lane, results.json.
 pub fn run(args: RunArgs) -> i32 {
-    let plan = match Plan::load(&args.plan) {
+    let mut plan = match Plan::load(&args.plan) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("suite run: {e}");
@@ -1970,6 +1985,19 @@ pub fn run(args: RunArgs) -> i32 {
     let mut args = args;
     args.out = out.clone();
     let active: Vec<String> = plan.lanes.keys().filter(|n| args.lanes.as_ref().map_or(true, |w| w.contains(n))).cloned().collect();
+    if let Some(base) = args.port_base {
+        if let Err(e) = apply_port_base(&mut plan, &active, base) {
+            eprintln!("suite run: {e}");
+            return 2;
+        }
+    }
+    let mut seen_ports: HashMap<u16, String> = HashMap::new();
+    for n in &active {
+        if let Some(other) = seen_ports.insert(plan.lanes[n].port, n.clone()) {
+            eprintln!("suite run: lanes {other} and {n} both use host port {}; give each lane its own port or use --port-base N", plan.lanes[n].port);
+            return 2;
+        }
+    }
     // AVDs: boot the lanes asked for, from a snapshot when given
     let mut boot_s: HashMap<String, f64> = HashMap::new();
     if !args.avds.is_empty() {
@@ -2007,6 +2035,10 @@ pub fn run(args: RunArgs) -> i32 {
         };
         if !good {
             eprintln!("lane {name}: {} is not online ({})", cfg.serial, state.trim());
+            return 2;
+        }
+        if let Err(e) = device::check_forward_free(Some(&cfg.serial), cfg.port) {
+            eprintln!("lane {name}: {e}");
             return 2;
         }
         let lane = Lane::new(cfg, &out);
@@ -2146,7 +2178,10 @@ pub const HELP: &str = "unity-bridge suite: a release suite over N emulators (la
   suite run --builds builds.json --out DIR [--plan scenarios.json] [--lanes L1,L2] [--only IDS] [--ok-pre IDS]
         [--unblock IDS|TIERS] [--schedule static|steal] [--avds L1=AVD,L2=AVD] [--snapshot NAME] [--window] [--shutdown]
         [--steps-dir DIR] [--two-players two_players.py] [--python python3] [--barrier-s 1500] [--tp-deadline 1500]
-        [--prod-match-s 1500]
+        [--prod-match-s 1500] [--port-base N] [--adb-path PATH]
+        --port-base N: lane i (in lane order) uses host port N+i instead of the plan's port (the plan has L1=47800, L2=47801, ...;
+        use it when another emulator, agent or Play-mode editor holds those ports). A host port already forwarded to another
+        device is never taken: the run stops before any row with a message naming the owner.
   suite verdict --out DIR ID pass|fail \"what you saw\"     a vision verdict into results.json
   suite validate scenarios.json DIR/results.json          the gate (exit 0 met, 1 not met, 2 invalid results)
   lanes view [--plan scenarios.json | --lanes L1=emulator-5554,...] [--out DIR] [--port 8765] [--open]
@@ -2165,6 +2200,9 @@ fn set_of(v: Option<&String>) -> HashSet<String> {
 }
 
 /// `suite ...`
+/// The suite subcommands (for the `--help` walk test and `--list-commands`).
+pub const SUBCOMMANDS: &[&str] = &["plan", "run", "verdict", "validate"];
+
 pub fn cli(args: &[String]) -> i32 {
     let Some(sub) = args.first().cloned() else { usage("plan, run, verdict or validate") };
     let mut flags: HashMap<String, String> = HashMap::new();
@@ -2189,18 +2227,21 @@ pub fn cli(args: &[String]) -> i32 {
         }
         i += 1;
     }
-    if flags.contains_key("--help") || flags.contains_key("-h") || sub == "help" || sub == "--help" {
+    if flags.contains_key("--help") || flags.contains_key("-h") || matches!(sub.as_str(), "help" | "--help" | "-h") {
         println!("{HELP}");
         return 0;
     }
     let known: &[&str] = match sub.as_str() {
         "plan" => &["--plan", "--lanes", "--schedule"],
         "run" => &["--plan", "--builds", "--out", "--lanes", "--only", "--ok-pre", "--unblock", "--schedule", "--avds", "--snapshot", "--window",
-            "--shutdown", "--steps-dir", "--two-players", "--python", "--barrier-s", "--tp-deadline", "--prod-match-s"],
+            "--shutdown", "--steps-dir", "--two-players", "--python", "--barrier-s", "--tp-deadline", "--prod-match-s", "--port-base", "--adb-path"],
         "verdict" => &["--out"],
         "validate" => &[],
         _ => usage(&format!("unknown suite command '{sub}'")),
     };
+    if let Some(a) = flags.get("--adb-path") {
+        device::set_adb_override(a);
+    }
     for k in flags.keys() {
         if !known.contains(&k.as_str()) {
             usage(&format!("{sub}: unknown option {k}"));
@@ -2256,6 +2297,7 @@ pub fn cli(args: &[String]) -> i32 {
                 snapshot: flags.get("--snapshot").cloned(),
                 window: flags.contains_key("--window"),
                 shutdown: flags.contains_key("--shutdown"),
+                port_base: flags.get("--port-base").map(|v| v.parse::<u16>().unwrap_or_else(|_| usage("--port-base needs a port number (1-65535)"))),
             })
         }
     }
@@ -2305,6 +2347,17 @@ pub fn cmd_plan(path: &Path, lanes: Option<&String>, which: &str) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn port_base_gives_lane_i_base_plus_i() {
+        let doc = json!({"lanes": {"L1": {"serial": "a", "port": 47800, "build": "dev"}, "L2": {"serial": "b", "port": 47801, "build": "dev"},
+            "L3": {"serial": "c", "port": 47802, "build": "dev"}}, "scenarios": []});
+        let mut plan = Plan::from_value(doc, PathBuf::from(".")).unwrap();
+        let active = vec!["L1".to_string(), "L3".to_string()];
+        apply_port_base(&mut plan, &active, 48100).unwrap();
+        assert_eq!((plan.lanes["L1"].port, plan.lanes["L3"].port, plan.lanes["L2"].port), (48100, 48101, 47801));
+        assert!(apply_port_base(&mut plan, &active, 65535).is_err());
+    }
 
     fn release_plan() -> Plan {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../suites/release-104");

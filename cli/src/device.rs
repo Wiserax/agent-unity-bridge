@@ -4,6 +4,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 pub const DEFAULT_PORT: u16 = 47800;
@@ -13,6 +14,103 @@ pub const GATE_WARNING: &str = "Cannot complete operation as server";
 /// Every adb call ends in this time (install: ADB_INSTALL_S): a hung or offline device fails the step, it never hangs the run.
 pub const ADB_S: f64 = 60.0;
 pub const ADB_INSTALL_S: f64 = 600.0;
+
+// =====================================================================================================================
+// adb: one resolver for the whole CLI
+// =====================================================================================================================
+
+static ADB_OVERRIDE: OnceLock<String> = OnceLock::new();
+static ADB_RESOLVED: OnceLock<Result<String, String>> = OnceLock::new();
+
+/// `--adb-path PATH`: the first choice of the resolver (call before the first adb use).
+pub fn set_adb_override(path: &str) {
+    let _ = ADB_OVERRIDE.set(path.to_string());
+}
+
+/// Where adb is, in this order: --adb-path, $ADB, $ANDROID_HOME|$ANDROID_SDK_ROOT /platform-tools/adb,
+/// ~/Library/Android/sdk/platform-tools/adb (macOS), ~/Android/Sdk/platform-tools/adb, then PATH.
+/// A flag or $ADB that points at no file is an error (not silently skipped); the rest is first found.
+/// Err names everything that was tried.
+pub fn resolve_adb(flag: Option<&str>, env: &dyn Fn(&str) -> Option<String>, path_var: &str, is_file: &dyn Fn(&Path) -> bool) -> Result<String, String> {
+    let mut tried: Vec<String> = vec![];
+    let explicit = [("--adb-path", flag.map(str::to_string)), ("$ADB", env("ADB"))];
+    for (what, v) in explicit {
+        if let Some(v) = v.filter(|v| !v.is_empty()) {
+            if is_file(Path::new(&v)) {
+                return Ok(v);
+            }
+            return Err(format!("adb: {what} is {v}, which is not a file (tried: {what} {v})"));
+        }
+        tried.push(format!("{what} (not set)"));
+    }
+    for k in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
+        match env(k).filter(|v| !v.is_empty()) {
+            Some(v) => {
+                let p = Path::new(&v).join("platform-tools/adb");
+                if is_file(&p) {
+                    return Ok(p.to_string_lossy().to_string());
+                }
+                tried.push(p.to_string_lossy().to_string());
+            }
+            None => tried.push(format!("${k} (not set)")),
+        }
+    }
+    if let Some(h) = env("HOME").filter(|v| !v.is_empty()) {
+        for rel in ["Library/Android/sdk/platform-tools/adb", "Android/Sdk/platform-tools/adb"] {
+            let p = Path::new(&h).join(rel);
+            if is_file(&p) {
+                return Ok(p.to_string_lossy().to_string());
+            }
+            tried.push(p.to_string_lossy().to_string());
+        }
+    }
+    for dir in path_var.split(':').filter(|d| !d.is_empty()) {
+        let p = Path::new(dir).join("adb");
+        if is_file(&p) {
+            return Ok(p.to_string_lossy().to_string());
+        }
+    }
+    tried.push("adb on PATH".to_string());
+    Err(format!("adb not found. Tried, in order: {}. Install the Android SDK platform-tools, or give --adb-path PATH / set ADB=PATH", tried.join("; ")))
+}
+
+/// The adb binary for this process (resolved once).
+pub fn adb_binary() -> Result<String, String> {
+    ADB_RESOLVED.get_or_init(|| {
+        resolve_adb(ADB_OVERRIDE.get().map(String::as_str), &|k| std::env::var(k).ok(), &std::env::var("PATH").unwrap_or_default(), &|p| p.is_file())
+    }).clone()
+}
+
+/// A `Command` for adb, or the resolver's error.
+pub fn adb_command() -> Result<Command, String> {
+    adb_binary().map(Command::new)
+}
+
+/// Does `adb forward --list` (lines `SERIAL tcp:LOCAL tcp:REMOTE`) already give host port `port` to another serial?
+/// Returns that serial.
+pub fn forward_conflict(list: &str, port: u16, serial: &str) -> Option<String> {
+    let want = format!("tcp:{port}");
+    list.lines().filter_map(|l| {
+        let mut f = l.split_whitespace();
+        let (s, local) = (f.next()?, f.next()?);
+        (local == want && s != serial).then(|| s.to_string())
+    }).next()
+}
+
+/// Refuses to take a host port another device already owns (never steals a forward).
+pub fn check_forward_free(serial: Option<&str>, port: u16) -> Result<(), String> {
+    let list = adb(None, &["forward", "--list"], 15.0)?;
+    let me = match serial {
+        Some(s) => s.to_string(),
+        None => adb(None, &["get-serialno"], 15.0).unwrap_or_default(),
+    };
+    match forward_conflict(&list, port, &me) {
+        Some(other) => Err(format!(
+            "host port {port} is already forwarded to {other}; not taking it for {}. Pick another port: --port N (device), --port-base N (suite run); \
+             or free it if it is stale: adb -s {other} forward --remove tcp:{port}", if me.is_empty() { "this device" } else { &me })),
+        None => Ok(()),
+    }
+}
 
 // =====================================================================================================================
 // Connection
@@ -37,6 +135,7 @@ impl Bridge {
             return Ok(());
         }
         if self.adb && !self.forwarded {
+            check_forward_free(self.serial.as_deref(), self.port)?;
             let local = format!("tcp:{}", self.port);
             let remote = format!("tcp:{}", self.device_port);
             self.adb_run(&["forward", &local, &remote])?;
@@ -130,11 +229,11 @@ impl Bridge {
 
     /// adb with a deadline: killed and failed (naming the command) when it has not finished in `timeout_s`.
     pub fn adb_run_t(&self, args: &[&str], timeout_s: f64) -> Result<String, String> {
-        let mut cmd = Command::new("adb");
+        let mut cmd = adb_command()?;
         if let Some(s) = &self.serial {
             cmd.args(["-s", s]);
         }
-        let mut child = cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("adb: {e} (is adb on PATH?)"))?;
+        let mut child = cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("adb: {e}"))?;
         let mut out_pipe = child.stdout.take().unwrap();
         let mut err_pipe = child.stderr.take().unwrap();
         let out_t = std::thread::spawn(move || {
@@ -541,7 +640,7 @@ impl Bridge {
         if let Some(dir) = out.parent() {
             let _ = fs::create_dir_all(dir);
         }
-        let mut cmd = Command::new("adb");
+        let mut cmd = adb_command()?;
         if let Some(s) = &self.serial {
             cmd.args(["-s", s]);
         }
@@ -718,6 +817,10 @@ pub const HELP: &str = "unity-bridge device: drive a development build on an emu
 
 usage: unity-bridge device [--serial S] [--port P] [--package ID] [--activity CLASS] [--json] COMMAND [ARGS]
        (--serial or ANDROID_SERIAL: a device over adb; neither: the editor in Play mode on 127.0.0.1:47800)
+       --port P: the host port (default 47800). With adb it is forwarded to the device's 47800; if another device already owns that
+       host port the command fails and never steals it (several emulators at once: --port 47801, ...).
+       --adb-path PATH: the adb binary; else $ADB, $ANDROID_HOME|$ANDROID_SDK_ROOT/platform-tools/adb, ~/Library/Android/sdk/...,
+       ~/Android/Sdk/..., then PATH (the error lists what was tried). --adb alone means adb mode on the only device.
 game:   ping | state | texts | clickables [--all] | tap \"X\" [--wait S] | wait COND [--timeout S]
         log [--warnings] [--since M] [--mark] | log-mark | fault [SPEC] | shot OUT.png
         sounds [--since N] | sounds clear | events [--since N] [--name X] [--max N] [--clear]
@@ -763,6 +866,11 @@ pub struct Opts {
     pub pos: Vec<String>,
 }
 
+/// The device verbs (for the `--help` walk test and `--list-commands`).
+pub const VERBS: &[&str] = &["ping", "state", "texts", "clickables", "tap", "wait", "log", "log-mark", "fault", "sounds", "events", "account", "raw",
+    "shot", "screencap", "type", "key", "dump", "single", "reset", "check", "cheat", "devmatch", "gacha", "lang", "inventory", "hero", "style", "pick",
+    "ui", "kill", "launch", "home", "back", "resume", "net", "install", "lint", "run", "devices", "boot", "snapshot", "shutdown", "logcat"];
+
 pub fn usage(msg: &str) -> ! {
     eprintln!("unity-bridge device: {msg}\n\n{HELP}");
     std::process::exit(2);
@@ -785,6 +893,10 @@ pub fn cli(args: &[String]) -> i32 {
                 if serial.is_none() {
                     serial = Some(String::new());
                 }
+            }
+            "--adb-path" => {
+                i += 1;
+                set_adb_override(&val(i));
             }
             "--serial" | "-s" => {
                 i += 1;
@@ -1078,6 +1190,53 @@ pub fn cli(args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn env_of<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        move |k| pairs.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string())
+    }
+
+    #[test]
+    fn adb_resolution_order() {
+        let has = |files: &'static [&'static str]| move |p: &Path| files.contains(&p.to_str().unwrap());
+        let env = [("ADB", "/x/adb"), ("ANDROID_HOME", "/sdk"), ("HOME", "/home/u")];
+        // flag wins over everything
+        assert_eq!(resolve_adb(Some("/f/adb"), &env_of(&env), "/usr/bin", &has(&["/f/adb", "/x/adb"])).unwrap(), "/f/adb");
+        // then $ADB
+        assert_eq!(resolve_adb(None, &env_of(&env), "/usr/bin", &has(&["/x/adb", "/sdk/platform-tools/adb"])).unwrap(), "/x/adb");
+        // then ANDROID_HOME
+        let env2 = [("ANDROID_HOME", "/sdk"), ("HOME", "/home/u")];
+        assert_eq!(resolve_adb(None, &env_of(&env2), "/usr/bin", &has(&["/sdk/platform-tools/adb", "/usr/bin/adb"])).unwrap(), "/sdk/platform-tools/adb");
+        // then ANDROID_SDK_ROOT, the macOS default, the Linux default, PATH
+        let env3 = [("ANDROID_SDK_ROOT", "/root"), ("HOME", "/home/u")];
+        assert_eq!(resolve_adb(None, &env_of(&env3), "/usr/bin", &has(&["/root/platform-tools/adb"])).unwrap(), "/root/platform-tools/adb");
+        let env4 = [("HOME", "/home/u")];
+        assert_eq!(resolve_adb(None, &env_of(&env4), "/usr/bin", &has(&["/home/u/Library/Android/sdk/platform-tools/adb", "/home/u/Android/Sdk/platform-tools/adb"])).unwrap(),
+            "/home/u/Library/Android/sdk/platform-tools/adb");
+        assert_eq!(resolve_adb(None, &env_of(&env4), "/usr/bin", &has(&["/home/u/Android/Sdk/platform-tools/adb", "/usr/bin/adb"])).unwrap(), "/home/u/Android/Sdk/platform-tools/adb");
+        assert_eq!(resolve_adb(None, &env_of(&env4), "/a:/usr/bin", &has(&["/usr/bin/adb"])).unwrap(), "/usr/bin/adb");
+    }
+
+    #[test]
+    fn adb_not_found_lists_what_was_tried() {
+        let env = [("ANDROID_HOME", "/sdk"), ("HOME", "/home/u")];
+        let e = resolve_adb(None, &env_of(&env), "/usr/bin", &|_| false).unwrap_err();
+        for want in ["--adb-path", "$ADB", "/sdk/platform-tools/adb", "$ANDROID_SDK_ROOT", "Library/Android/sdk/platform-tools/adb", "Android/Sdk/platform-tools/adb", "PATH"] {
+            assert!(e.contains(want), "{e} lacks {want}");
+        }
+        // an explicit flag or $ADB that is no file is an error, not a silent fallback
+        let e = resolve_adb(Some("/nope/adb"), &env_of(&env), "/usr/bin", &|p| p.to_str() == Some("/usr/bin/adb")).unwrap_err();
+        assert!(e.contains("/nope/adb"));
+    }
+
+    #[test]
+    fn forward_conflict_never_steals() {
+        let list = "emulator-5560 tcp:47800 tcp:47800\nemulator-5554 tcp:47801 tcp:47800\n";
+        assert_eq!(forward_conflict(list, 47800, "emulator-5554").as_deref(), Some("emulator-5560"));
+        assert_eq!(forward_conflict(list, 47800, "emulator-5560"), None); // our own forward
+        assert_eq!(forward_conflict(list, 47802, "emulator-5554"), None);
+        assert_eq!(forward_conflict(list, 4780, "emulator-5554"), None); // no prefix match
+        assert_eq!(forward_conflict("", 47800, "x"), None);
+    }
 
     #[test]
     fn input_text_escapes_for_one_shell_word() {

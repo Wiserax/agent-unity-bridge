@@ -40,7 +40,8 @@ Same APK, same AVDs, fresh emulators for each run.
    - `$B device boot ag_arm64_s1 --console-port 5554` then time it (expect 20-35 s cold).
    - `$B device --serial emulator-5554 snapshot save ag_boot` ; `$B device --serial emulator-5554 shutdown`
    - `$B device boot ag_arm64_s1 --snapshot ag_boot` (expect 3-5 s); `snapshot list` shows it.
-   - Ready accounts: after NEWP and the tutorial on a lane, `snapshot save ag_ready_<build>`; run with
+   - Ready accounts: after NEWP and the tutorial on a lane, close the app (`device kill`), then `snapshot save ag_ready_<build>`
+     (saved with the app open it freezes stale UGS and FishNet session tokens); run with
      `--avds L1=...,L2=...,L3=... --snapshot ag_ready_<build>`; T0-04 must still see distinct player ids per lane.
 4. Skip tutorial: on a fresh account in the tutorial battle, `$B device --serial S cheat "Complete Tutor"`; expect the
    menu with the tutorial done. If the cheat is not reachable from the bridge, say so (it decides the lib def).
@@ -63,14 +64,15 @@ Same APK, same AVDs, fresh emulators for each run.
    Expect: one browser window, not brought to the front; 3 panels with live screens (about 2 frames a second) and a
    status line each (scenario, row, step, PASS/FAIL counts, elapsed); no sound from any emulator; no emulator window.
 3. Stop one emulator: its panel says the lane is off; the others keep updating.
-4. `--lanes L1=emulator-5554,L2=emulator-5556,L3=emulator-5558,L4=emulator-5560`: a 2x2 grid.
+4. `--lanes L1=emulator-5554,L2=emulator-5556,L3=emulator-5558,L4=emulator-5560`: four panels in one row (4x1, tall and
+   narrow panels suit portrait phones); `--grid 2x2` gives a 2x2 grid instead.
 5. CPU: note host CPU with the view open versus closed (it runs adb screencap per lane every 0.5 s).
 
 ## F. Editor quick wins (an editor on the Mac, any project)
 
-- An IL2CPP build through `unity-bridge execute`: no "has not ticked" note before 240 s.
+- An IL2CPP build through `unity-bridge execute` or `run build-android.cs`: no "has not ticked" note before 240 s.
 - `execute Driver.Step a`, `... b`, `... c`, `... d`, `... e` within a minute: no polling tip.
-- `unity-bridge --version` (report it: the "using is forbidden" feedback line may be from an older install).
+- `unity-bridge --version` (also `-V` and `version`: name, version, git sha, build date; report it: the "using is forbidden" feedback line may be from an older install).
 
 ## Report back
 

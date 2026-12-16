@@ -419,7 +419,7 @@ fn send_full(p: &Paths, command: &str, fields: Map<String, Value>, request_timeo
             last_alive_check = Instant::now();
             if let Some(age) = heartbeat_age(p) {
                 // builds (IL2CPP: 2-7 min) and long test runs block the main thread on purpose: warn later for them
-                let stale_after = if matches!(command, "execute" | "run-tests" | "refresh") { 240.0 } else { 30.0 };
+                let stale_after = stale_after_s(command);
                 if age > stale_after && !warned_stale {
                     warned_stale = true;
                     eprintln!("note: the editor has not ticked for {age:.0} s (busy, or blocked by a dialog)");
@@ -666,6 +666,28 @@ const COMMANDS: &[&str] = &["open", "status", "refresh", "run-tests", "execute",
     "run", "state", "dump", "texts", "clickables", "tap", "active", "timescale", "wait", "restart", "feedback", "report", "hook",
     "console", "get", "set", "add-component", "remove-component"];
 
+/// Command groups dispatched before the editor commands (no Unity project needed); `version` also as --version / -V.
+const GROUPS: &[&str] = &["device", "suite", "lanes", "version"];
+
+/// One line: name, semver, git short sha, build date (embedded by build.rs).
+fn version_line() -> String {
+    format!("unity-bridge {} (git {}, built {})", env!("CARGO_PKG_VERSION"), env!("UB_GIT_SHA"), env!("UB_BUILD_DATE"))
+}
+
+/// Every command a person can type first, for the usage line and the invalid-choice hint.
+fn all_commands() -> Vec<&'static str> {
+    COMMANDS.iter().chain(GROUPS.iter()).copied().collect()
+}
+
+/// The command tree, one path per line (`unity-bridge --list-commands`, used by the --help walk test).
+fn command_paths() -> Vec<String> {
+    let mut v: Vec<String> = all_commands().iter().map(|s| s.to_string()).collect();
+    v.extend(device::VERBS.iter().map(|x| format!("device {x}")));
+    v.extend(suite::SUBCOMMANDS.iter().map(|x| format!("suite {x}")));
+    v.push("lanes view".into());
+    v
+}
+
 /// Commands whose answer is text in returnValue, printed line by line.
 const TEXT_COMMANDS: &[&str] = &["run", "kit", "console", "get", "set", "add-component", "remove-component", "screenshot"];
 
@@ -696,16 +718,24 @@ fn options_for(command: &str) -> Vec<(&'static str, bool)> {
     list
 }
 
+/// Seconds without an editor tick before the "has not ticked" note: builds (IL2CPP, 2-7 min, also through `run`) and long test
+/// runs block the main thread on purpose.
+fn stale_after_s(command: &str) -> f64 {
+    if matches!(command, "execute" | "run-tests" | "refresh" | "run") { 240.0 } else { 30.0 }
+}
+
 fn usage_error(message: &str) -> ! {
     let typed: Vec<String> = std::env::args().skip(1).collect();
     v2::log_miss(&Paths::new(), "usage", &format!("{} => {message}", typed.join(" ")));
-    eprintln!("usage: unity-bridge [-h] {{{}}} ...", COMMANDS.join(","));
+    eprintln!("usage: unity-bridge [-h] [-V] {{{}}} ...", all_commands().join(","));
     eprintln!("unity-bridge: error: {message}");
     std::process::exit(2);
 }
 
 fn print_help() {
     println!("usage: unity-bridge <command> [options]   (manual: UNITY-BRIDGE.md next to this tool)");
+    println!("       unity-bridge --version | -V | version      name, version, git sha, build date");
+    println!("command groups: editor commands (below), device, suite, lanes, feedback, report, version; every one takes --help / -h");
     println!("Anything slow, missing, wrong or confusing in this tool: say it in one line, it is how the tool gets better:");
     println!("  unity-bridge feedback [--area editor|device|suite|view] \"what happened\"   (any folder; --list shows them)\n");
     println!("  open [--force]                     start the editor if it is not running, wait for the bridge");
@@ -746,6 +776,9 @@ fn print_help() {
     println!("                                     account, type, screencap, logcat, boot AVD [--snapshot N], snapshot save|load, run/lint .steps");
     println!("  suite plan|run|verdict|validate    a release suite over N emulator lanes (unity-bridge suite --help)");
     println!("  lanes view                         one window with the live screens and status of up to four lanes");
+    println!("  version | --version | -V           name, version, git sha, build date");
+    println!("  adb is found by: --adb-path PATH (device, suite, lanes view), $ADB, $ANDROID_HOME|$ANDROID_SDK_ROOT/platform-tools/adb,");
+    println!("                   ~/Library/Android/sdk/platform-tools/adb, ~/Android/Sdk/platform-tools/adb, then PATH");
     println!("\nmake the bridge better:");
     println!("  feedback [--area A] \"text\"         one line on what was slow, missing, wrong or confusing (works in any folder)");
     println!("  report [--days N]                  where the editor time went, cheap-command share, habits caught, feedback");
@@ -770,7 +803,7 @@ fn parse_args() -> Args {
             args.command = c.to_string();
             i = 1;
         }
-        Some(c) => usage_error(&format!("argument command: invalid choice: '{c}' (choose from {})", COMMANDS.join(", "))),
+        Some(c) => usage_error(&format!("argument command: invalid choice: '{c}' (choose from {})", all_commands().join(", "))),
     }
 
     let options = options_for(&args.command);
@@ -1130,6 +1163,16 @@ fn main() {
         std::process::exit(device::cli(&raw));
     }
     match raw.first().map(String::as_str) {
+        Some("--version") | Some("-V") | Some("version") => {
+            println!("{}", version_line());
+            std::process::exit(0);
+        }
+        Some("--list-commands") => {
+            for p in command_paths() {
+                println!("{p}");
+            }
+            std::process::exit(0);
+        }
         Some("device") => std::process::exit(device::cli(&raw[1..])),
         Some("suite") => std::process::exit(suite::cli(&raw[1..])),
         Some("lanes") => std::process::exit(lanes_cli(&raw[1..])),
@@ -1172,10 +1215,18 @@ fn main() {
 
 /// `lanes view`: the live screens of up to four lanes in one window.
 fn lanes_cli(raw: &[String]) -> i32 {
-    let usage = "usage: unity-bridge lanes view [--plan scenarios.json | --lanes L1=emulator-5554,...] [--out RUN_DIR] [--port 8765] [--open]";
+    let usage = "usage: unity-bridge lanes view [--plan scenarios.json | --lanes L1=emulator-5554,...] [--out RUN_DIR] [--port 8765] [--grid 4x1|2x2] [--adb-path PATH] [--open]";
+    if matches!(raw.first().map(String::as_str), Some("-h") | Some("--help") | Some("help")) {
+        println!("{usage}");
+        return 0;
+    }
     if raw.first().map(String::as_str) != Some("view") {
         eprintln!("{usage}");
         return 2;
+    }
+    if raw[1..].iter().any(|a| a == "-h" || a == "--help") {
+        println!("{usage}\n  --grid 4x1 (default: one row of up to four) or 2x2; --adb-path: the adb binary (else $ADB, the SDK, PATH)");
+        return 0;
     }
     let mut f: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     let mut i = 1;
@@ -1183,7 +1234,7 @@ fn lanes_cli(raw: &[String]) -> i32 {
         let a = raw[i].clone();
         if a == "--open" {
             f.insert(a, String::new());
-        } else if matches!(a.as_str(), "--plan" | "--lanes" | "--out" | "--port") && i + 1 < raw.len() {
+        } else if matches!(a.as_str(), "--plan" | "--lanes" | "--out" | "--port" | "--grid" | "--adb-path") && i + 1 < raw.len() {
             f.insert(a, raw[i + 1].clone());
             i += 1;
         } else {
@@ -1211,7 +1262,22 @@ fn lanes_cli(raw: &[String]) -> i32 {
         }
     };
     let port = f.get("--port").and_then(|p| p.parse().ok()).unwrap_or(8765);
-    view::serve(view::ViewCfg { port, lanes, out: f.get("--out").map(PathBuf::from), min_frame_ms: 400 }, f.contains_key("--open"))
+    let grid = match f.get("--grid").map(String::as_str) {
+        None | Some("4x1") => view::Grid::Row,
+        Some("2x2") => view::Grid::TwoByTwo,
+        Some(o) => {
+            eprintln!("lanes view: --grid {o}: use 4x1 or 2x2");
+            return 2;
+        }
+    };
+    if let Some(a) = f.get("--adb-path") {
+        device::set_adb_override(a);
+    }
+    if let Err(e) = device::adb_binary() {
+        eprintln!("lanes view: {e}");
+        return 2;
+    }
+    view::serve(view::ViewCfg { port, lanes, out: f.get("--out").map(PathBuf::from), min_frame_ms: 400, grid }, f.contains_key("--open"))
 }
 
 fn run(p: &Paths, args: &Args) -> i32 {
@@ -1272,6 +1338,14 @@ fn run(p: &Paths, args: &Args) -> i32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stale_tick_threshold_covers_builds_through_run() {
+        for c in ["execute", "run-tests", "refresh", "run"] {
+            assert_eq!(stale_after_s(c), 240.0, "{c}");
+        }
+        assert_eq!(stale_after_s("state"), 30.0);
+    }
+
     use super::*;
 
     #[test]

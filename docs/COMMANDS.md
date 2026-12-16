@@ -187,14 +187,16 @@ unity-bridge device [--serial S] [--port P] COMMAND     # a dev build on an emul
 unity-bridge device run FILE.steps [--rows A1] [--out DIR] [--logcat FILE]
 unity-bridge device lint FILE.steps...
 unity-bridge suite plan [--lanes L1,L2,L3] [--schedule static|steal|both]     # dry run, no device
-unity-bridge suite run --builds builds.json --out DIR [--schedule steal] [--avds L1=AVD,...] [--snapshot NAME]
+unity-bridge suite run --builds builds.json --out DIR [--schedule steal] [--avds L1=AVD,...] [--snapshot NAME] [--port-base N]
 unity-bridge suite validate scenarios.json DIR/results.json
-unity-bridge lanes view --plan scenarios.json --out DIR [--open]
+unity-bridge lanes view --plan scenarios.json --out DIR [--grid 4x1|2x2] [--open]
+unity-bridge --version | -V | version
 ```
 
 `device` speaks the game's DeviceBridge (one JSON line per request on 127.0.0.1:47800, forwarded with adb): state,
 taps, waits, log, events, account, screenshots, and adb verbs (kill, launch, type, key, net, logcat, screencap, boot and
 snapshots) that also work on release builds. A `devbridge` link to `unity-bridge` behaves as the old game-repo CLI.
+adb is found by `--adb-path`, `$ADB`, the Android SDK (`$ANDROID_HOME`, `$ANDROID_SDK_ROOT`, the macOS and Linux defaults), then PATH. A host port that another device already forwards is never taken: use `--port N` (device) or `--port-base N` (suite run).
 `suite` runs a release suite (`suites/release-104/`) over N emulators; a failed row leaves `fail_bundle.json` next to its
 log. `lanes view` is one local page with the live screens of up to four lanes and their status lines. Full help:
 `unity-bridge device --help`, `unity-bridge suite --help`; design and status: [ITERATION_2.md](ITERATION_2.md).
