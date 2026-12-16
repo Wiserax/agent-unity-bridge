@@ -329,6 +329,15 @@ pub struct Plan {
     pub order: Vec<String>,
 }
 
+/// The one resolver for where a plan's .steps files live (used by plan, run, lint and the lanes view):
+/// the `--steps-dir` flag when given, else the folder of the plan file.
+pub fn resolve_steps_dir(plan_path: &Path, flag: Option<&Path>) -> PathBuf {
+    match flag {
+        Some(d) => d.to_path_buf(),
+        None => plan_path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf(),
+    }
+}
+
 pub fn sv<'a>(s: &'a Value, k: &str) -> &'a str {
     s[k].as_str().unwrap_or("")
 }
@@ -339,9 +348,14 @@ pub fn list(s: &Value, k: &str) -> Vec<String> {
 
 impl Plan {
     pub fn load(path: &Path) -> Result<Plan, String> {
+        Plan::load_with(path, None)
+    }
+
+    /// Loads the plan; `steps_dir` (the `--steps-dir` flag) says where its .steps files live.
+    pub fn load_with(path: &Path, steps_dir: Option<&Path>) -> Result<Plan, String> {
         let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        Plan::from_value(doc, path.parent().unwrap_or(Path::new(".")).to_path_buf())
+        Plan::from_value(doc, resolve_steps_dir(path, steps_dir))
     }
 
     pub fn from_value(doc: Value, dir: PathBuf) -> Result<Plan, String> {
@@ -1271,16 +1285,19 @@ impl Shared {
                 let ans = self.account(lane, &action, &d, &format!("pre_{action}"));
                 if !ok(&ans) {
                     pre_fail = format!("account {action} failed: {}", s_or(&ans, "error"));
+                    break; // the later actions would act on an account in an unknown state
                 }
             }
-            let (st0, note0, _) = self.run_row(lane, sv(s, "script"), sv(s, "row"), &d, &s["env"]);
-            st = st0;
-            note = note0;
-            if !pre_fail.is_empty() {
+            if pre_fail.is_empty() {
+                let (st0, note0, _) = self.run_row(lane, sv(s, "script"), sv(s, "row"), &d, &s["env"]);
+                st = st0;
+                note = note0;
+            } else {
                 // run_lanes.py lost this note (the row's note replaced it) and could pass a fresh-account row on an old
-                // account; here a failed account precondition fails the attempt
+                // account; here a failed account precondition fails the attempt at once, without running the row
+                // (the infra retry, if the note says infrastructure, starts the next attempt)
                 st = "FAIL".into();
-                note = if note.is_empty() { pre_fail } else { format!("{pre_fail}; {note}") };
+                note = pre_fail;
             }
             for cmd in list(s, "post_adb") {
                 let w = shell_words(&cmd);
@@ -1951,7 +1968,7 @@ fn devbridge_shim(out: &Path) -> PathBuf {
 
 /// The whole run: lanes online (booted from AVDs when asked), T0-01, one thread per lane, results.json.
 pub fn run(args: RunArgs) -> i32 {
-    let mut plan = match Plan::load(&args.plan) {
+    let mut plan = match Plan::load_with(&args.plan, Some(&args.steps_dir)) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("suite run: {e}");
@@ -2172,7 +2189,7 @@ pub fn verdict(out: &Path, id: &str, pass: bool, observed: &str) -> i32 {
 
 pub const HELP: &str = "unity-bridge suite: a release suite over N emulators (lanes)
 
-  suite plan [--plan scenarios.json] [--lanes L1,L2,L3] [--schedule static|steal|both]
+  suite plan [--plan scenarios.json] [--steps-dir DIR] [--lanes L1,L2,L3] [--schedule static|steal|both]
         the dry run: lints every step file and the plan, prints each lane's schedule and the estimated wall time;
         touches no device. Exit 0 = no problems.
   suite run --builds builds.json --out DIR [--plan scenarios.json] [--lanes L1,L2] [--only IDS] [--ok-pre IDS]
@@ -2183,6 +2200,7 @@ pub const HELP: &str = "unity-bridge suite: a release suite over N emulators (la
         use it when another emulator, agent or Play-mode editor holds those ports). A host port already forwarded to another
         device is never taken: the run stops before any row with a message naming the owner.
   suite verdict --out DIR ID pass|fail \"what you saw\"     a vision verdict into results.json
+  --steps-dir DIR (plan, run): where the .steps files are; default: the folder of the plan file. One rule for every command.
   suite validate scenarios.json DIR/results.json          the gate (exit 0 met, 1 not met, 2 invalid results)
   lanes view [--plan scenarios.json | --lanes L1=emulator-5554,...] [--out DIR] [--port 8765] [--open]
         one window: the live screens of up to four lanes and a status line each (scenario, step, PASS/FAIL, time)
@@ -2232,11 +2250,11 @@ pub fn cli(args: &[String]) -> i32 {
         return 0;
     }
     let known: &[&str] = match sub.as_str() {
-        "plan" => &["--plan", "--lanes", "--schedule"],
+        "plan" => &["--plan", "--lanes", "--schedule", "--steps-dir"],
         "run" => &["--plan", "--builds", "--out", "--lanes", "--only", "--ok-pre", "--unblock", "--schedule", "--avds", "--snapshot", "--window",
             "--shutdown", "--steps-dir", "--two-players", "--python", "--barrier-s", "--tp-deadline", "--prod-match-s", "--port-base", "--adb-path"],
         "verdict" => &["--out"],
-        "validate" => &[],
+        "validate" => &["--steps-dir"],
         _ => usage(&format!("unknown suite command '{sub}'")),
     };
     if let Some(a) = flags.get("--adb-path") {
@@ -2253,8 +2271,9 @@ pub fn cli(args: &[String]) -> i32 {
         Some("steal") => Mode::Steal,
         Some(o) => usage(&format!("--schedule {o}: static or steal")),
     };
+    let steps_dir = resolve_steps_dir(&plan_path, flags.get("--steps-dir").map(Path::new));
     match sub.as_str() {
-        "plan" => cmd_plan(&plan_path, flags.get("--lanes"), flags.get("--schedule").map(String::as_str).unwrap_or("both")),
+        "plan" => cmd_plan(&plan_path, &steps_dir, flags.get("--lanes"), flags.get("--schedule").map(String::as_str).unwrap_or("both")),
         "validate" => {
             if pos.len() != 2 {
                 usage("validate scenarios.json RUN/results.json");
@@ -2272,7 +2291,7 @@ pub fn cli(args: &[String]) -> i32 {
             let builds = flags.get("--builds").cloned().unwrap_or_else(|| usage("run needs --builds builds.json"));
             let out = flags.get("--out").cloned().unwrap_or_else(|| usage("run needs --out DIR"));
             let num = |k: &str, d: f64| flags.get(k).map(|v| v.parse::<f64>().unwrap_or_else(|_| usage(&format!("{k} needs a number")))).unwrap_or(d);
-            let steps_dir = flags.get("--steps-dir").map(PathBuf::from).unwrap_or_else(|| plan_path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf());
+            let steps_dir = steps_dir.clone();
             let avds: BTreeMap<String, String> = flags.get("--avds").map(|s| s.split(',').filter_map(|p| p.split_once('=')).map(|(a, b)| (a.trim().to_string(), b.trim().to_string())).collect()).unwrap_or_default();
             if flags.contains_key("--snapshot") && avds.is_empty() {
                 usage("--snapshot needs --avds (the lanes to boot from it)");
@@ -2304,8 +2323,8 @@ pub fn cli(args: &[String]) -> i32 {
 }
 
 /// The dry run: plan check, then the schedule of each mode with estimated times.
-pub fn cmd_plan(path: &Path, lanes: Option<&String>, which: &str) -> i32 {
-    let plan = match Plan::load(path) {
+pub fn cmd_plan(path: &Path, steps_dir: &Path, lanes: Option<&String>, which: &str) -> i32 {
+    let plan = match Plan::load_with(path, Some(steps_dir)) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("suite plan: {e}");
@@ -2347,6 +2366,28 @@ pub fn cmd_plan(path: &Path, lanes: Option<&String>, which: &str) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn steps_dir_flag_is_honoured_by_plan_check() {
+        let plan_dir = crate::testutil::TempDir::new("plan");
+        let steps_dir = crate::testutil::TempDir::new("steps");
+        fs::write(steps_dir.path().join("a.steps"), "row A1 \"t\"\n  tap \"X\"\nrow end\n").unwrap();
+        let doc = json!({"lanes": {"L1": {"serial": "a", "port": 47800, "build": "dev", "sequence": ["A1"]}},
+            "scenarios": [{"id": "A1", "tier": "T0", "title": "t", "pass": "p", "lane": "L1", "kind": "steps", "script": "a.steps", "row": "A1"}]});
+        let pp = plan_dir.path().join("scenarios.json");
+        fs::write(&pp, doc.to_string()).unwrap();
+        // default: next to the plan, where the file is not
+        let p = Plan::load_with(&pp, None).unwrap();
+        assert!(check_plan(&p).problems.iter().any(|x| x.starts_with("a.steps:")));
+        // with the flag the same resolver finds it
+        let p = Plan::load_with(&pp, Some(steps_dir.path())).unwrap();
+        let c = check_plan(&p);
+        assert!(c.problems.iter().all(|x| !x.starts_with("a.steps:")), "{:?}", c.problems);
+        assert_eq!(c.files.len(), 1);
+        assert_eq!(resolve_steps_dir(Path::new("x/scenarios.json"), None), PathBuf::from("x"));
+        assert_eq!(resolve_steps_dir(Path::new("scenarios.json"), None), PathBuf::from("."));
+        assert_eq!(resolve_steps_dir(Path::new("x/scenarios.json"), Some(Path::new("/s"))), PathBuf::from("/s"));
+    }
 
     #[test]
     fn port_base_gives_lane_i_base_plus_i() {
@@ -2600,9 +2641,8 @@ mod tests {
     #[test]
     fn results_file_counts_and_verdict() {
         let p = toy();
-        let dir = std::env::temp_dir().join(format!("ub-results-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
+        let tmp = crate::testutil::TempDir::new("results");
+        let dir = tmp.path().to_path_buf();
         let mut r = Results::open(&p, &dir, &json!({}));
         r.update("A1", obj(vec![("status", json!("PASS")), ("attempts", json!([{"n": 1, "started": now(), "ended": now(), "status": "PASS"}]))]));
         let doc: Value = serde_json::from_str(&fs::read_to_string(dir.join("results.json")).unwrap()).unwrap();
@@ -2618,6 +2658,5 @@ mod tests {
         assert_eq!(verdict(&dir, "A1", true, "looks fine"), 1);
         // no attempt: refused
         assert_eq!(verdict(&dir, "A2", true, "x"), 1);
-        let _ = fs::remove_dir_all(&dir);
     }
 }

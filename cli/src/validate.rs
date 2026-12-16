@@ -308,21 +308,22 @@ mod tests {
             "build_sha256": if id == "V" { "pp" } else { "dd" }, "evidence": ev, "server_version": "0.5.0-dev", "note": "n"})
     }
 
-    fn root() -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("ub-val-{}", std::process::id()));
+    fn root() -> crate::testutil::TempDir {
+        let t = crate::testutil::TempDir::new("val");
+        let d = t.path().to_path_buf();
         fs::create_dir_all(d.join("A")).unwrap();
         fs::create_dir_all(d.join("V")).unwrap();
         fs::write(d.join("A/fail.png"), b"png").unwrap();
         fs::write(d.join("V/verdict.json"), br#"{"pass": true}"#).unwrap();
         fs::write(d.join("A/empty.png"), b"").unwrap();
-        d
+        t
     }
 
     #[test]
     fn valid_run_meets_the_gate() {
         let r = json!({"builds": {"dev": {"sha256": "dd"}, "prod": {"sha256": "pp"}}, "scenarios": [
             entry("A", "PASS", vec!["A/fail.png"]), entry("V", "PASS", vec!["V/verdict.json"]), entry("H", "PASS", vec![])]});
-        let v = validate(&plan(), &r, &root());
+        let v = validate(&plan(), &r, root().path());
         assert_eq!(v.code, 0, "{:?}", v.lines);
         assert!(v.lines.last().unwrap().contains("release gate MET"));
     }
@@ -331,7 +332,7 @@ mod tests {
     fn pass_without_evidence_is_demoted_and_gate_fails() {
         let r = json!({"builds": {"dev": {"sha256": "dd"}, "prod": {"sha256": "pp"}}, "scenarios": [
             entry("A", "PASS", vec!["A/empty.png"]), entry("V", "PASS", vec!["V/verdict.json"]), entry("H", "NOT_RUN", vec![])]});
-        let v = validate(&plan(), &r, &root());
+        let v = validate(&plan(), &r, root().path());
         assert_eq!(v.code, 1, "{:?}", v.lines);
         assert!(v.lines.iter().any(|l| l.contains("DEMOTED A: PASS without evidence shot")));
     }
@@ -342,7 +343,7 @@ mod tests {
         bad["attempts"][0]["n"] = json!(2);
         bad["build_sha256"] = json!("zz");
         let r = json!({"builds": {"dev": {"sha256": "dd"}}, "scenarios": [bad, entry("Q", "PASS", vec![]), {"id": "H", "status": "BLOCKED"}]});
-        let v = validate(&plan(), &r, &root());
+        let v = validate(&plan(), &r, root().path());
         assert_eq!(v.code, 2);
         let all = v.lines.join("\n");
         for want in ["unknown scenario id in results: Q", "V: missing from results", "attempt numbers must run 1..1 (found 2 at 1)",

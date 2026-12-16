@@ -16,7 +16,8 @@ part B passes: run the branch build by its path.
 ## B. Same build, old runner versus new runner (static order)
 
 Same APK, same AVDs, fresh emulators for each run.
-1. Old: `python3 legacy/run_lanes.py run --builds builds.json --out ~/runs/old --lanes L1,L2,L3 --devbridge <the devbridge used on 16 Dec> --two-players legacy/two_players.py`
+1. Old: `python3 legacy/run_lanes.py run --builds builds.json --out ~/runs/old --lanes L1,L2,L3 --plan scenarios.json --steps-dir . --devbridge <the devbridge used on 16 Dec> --two-players legacy/two_players.py`
+   (`legacy/run_lanes.py` looks for the .steps files next to itself unless `--plan scenarios.json --steps-dir .` says where they are.)
    (optional extra: the same with `--devbridge ~/bin/devbridge-next`, the new binary under the old name).
 2. New: `$B suite run --builds builds.json --out ~/runs/new --lanes L1,L2,L3 --schedule static --two-players legacy/two_players.py`
 3. Both validators on both results:
@@ -55,7 +56,9 @@ Same APK, same AVDs, fresh emulators for each run.
 - `screencap /tmp/x.png`, `logcat --out /tmp/l.txt --clear`, `logcat --crash`.
 - Make a row fail on purpose (`$B device --serial S run t1_core.steps --rows C01 --out /tmp/f` with the app on the wrong
   screen): `C01/fail_bundle.json` holds state, clickables, texts, game log and 25 logcat lines.
-- Release build (L5): `kill`, `launch`, `screencap`, `logcat` work; `ping` fails cleanly (no bridge).
+- Release build (L5): `kill`, `screencap`, `logcat` work; `ping` fails cleanly (no bridge). `launch` waits for the bridge, which
+  a release build does not have, so use `$B device --serial S launch --no-wait` (or `--timeout 0`): no ping, exit 0 when the app
+  process is running (`pidof`), exit 1 when it is not. Plain `launch` on a release build exits 1 ("the bridge did not answer").
 
 ## E. Lanes view (one window)
 

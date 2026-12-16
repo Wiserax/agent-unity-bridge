@@ -302,11 +302,24 @@ impl Bridge {
     }
 
     /// Starts the activity and waits until the bridge answers (the game's first frames).
+    /// `wait_s <= 0` (`--no-wait`, `--timeout 0`): no bridge ping, for release builds without DeviceBridge; success means
+    /// the app process is confirmed running (`pidof`).
     pub fn launch(&mut self, wait_s: f64) -> Result<Value, String> {
         self.need_adb("launch")?;
         self.close();
         self.adb_start()?;
         let t0 = Instant::now();
+        if wait_s <= 0.0 {
+            // the process appears a moment after `am start`: poll pidof, never ping the bridge
+            while t0.elapsed().as_secs_f64() < 10.0 {
+                if self.alive() {
+                    return Ok(json!({"ok": true, "launched": self.package, "running": true, "bridge": "not checked",
+                        "message": format!("{} is running (pidof); the bridge was not checked (--no-wait)", self.package)}));
+                }
+                std::thread::sleep(Duration::from_millis(300));
+            }
+            return Err(format!("started {}, but the app process is not running after 10 s (pidof is empty; crash on start? see `logcat --crash`)", self.package));
+        }
         while t0.elapsed().as_secs_f64() < wait_s {
             // adb forward accepts a connection even before the game listens: only an answer counts.
             if let Ok(a) = self.raw(&json!({"cmd": "ping"}), 2.0) {
@@ -317,7 +330,7 @@ impl Bridge {
             self.close();
             std::thread::sleep(Duration::from_millis(200)); // the process is starting: nothing to wait on but time
         }
-        Err(format!("launched, but the bridge did not answer in {wait_s:.0} s"))
+        Err(format!("launched, but the bridge did not answer in {wait_s:.0} s (a release build has no bridge: use --no-wait to only check that the app runs)"))
     }
 
     pub fn set_airplane(&self, on: bool) {
@@ -667,6 +680,30 @@ impl Bridge {
         Ok(out)
     }
 
+    /// The last `n` device log lines, for a fail bundle when no --logcat file is wired: filtered to the app's pid when it
+    /// runs (`--pid`), else (process gone, old Android) the unfiltered tail. Empty without adb.
+    pub fn logcat_tail(&self, n: usize) -> Vec<String> {
+        if !self.adb {
+            return vec![];
+        }
+        let count = n.to_string();
+        let pid = self.adb_run(&["shell", "pidof", "-s", &self.package]).ok().map(|o| o.trim().to_string()).filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+        let tail = |extra: Option<String>| -> Vec<String> {
+            let mut a: Vec<&str> = vec!["logcat", "-d", "-t", &count, "-v", "threadtime"];
+            if let Some(e) = extra.as_deref() {
+                a.push(e);
+            }
+            self.adb_run_t(&a, 20.0).map(|t| t.lines().filter(|l| !l.starts_with("--------- ")).map(str::to_string).collect()).unwrap_or_default()
+        };
+        if let Some(p) = pid {
+            let v = tail(Some(format!("--pid={p}")));
+            if !v.is_empty() {
+                return v;
+            }
+        }
+        tail(None)
+    }
+
     /// Is the game process alive (pidof).
     pub fn alive(&self) -> bool {
         self.adb_run(&["shell", "pidof", &self.package]).map(|o| !o.trim().is_empty()).unwrap_or(false)
@@ -825,7 +862,7 @@ game:   ping | state | texts | clickables [--all] | tap \"X\" [--wait S] | wait 
         log [--warnings] [--since M] [--mark] | log-mark | fault [SPEC] | shot OUT.png
         sounds [--since N] | sounds clear | events [--since N] [--name X] [--max N] [--clear]
         account state|reset_first_launch|wipe_session | raw '{\"cmd\":...}'
-device: kill [--soft] | launch [--timeout S] | home | resume | back | net off|on | install APK
+device: kill [--soft] | launch [--timeout S | --no-wait] | home | resume | back | net off|on | install APK
         type \"TEXT\" | key KEYCODE | screencap OUT.png | logcat [--out FILE] [--crash] [--clear]   (adb; release builds too)
 emulator: boot AVD [--console-port 5554] [--snapshot NAME] [--wipe] [--window] | snapshot save|load|list|delete [NAME]
         | shutdown | devices
@@ -843,6 +880,7 @@ Something slow, missing or wrong? unity-bridge feedback --area device \"what hap
 #[derive(Default)]
 pub struct Opts {
     pub json: bool,
+    pub no_wait: bool,
     pub timeout: Option<f64>,
     pub wait: Option<f64>,
     pub warnings: bool,
@@ -915,6 +953,7 @@ pub fn cli(args: &[String]) -> i32 {
                 activity = Some(val(i));
             }
             "--json" => o.json = true,
+            "--no-wait" => o.no_wait = true,
             "--timeout" => {
                 i += 1;
                 o.timeout = Some(num(i));
@@ -1166,7 +1205,7 @@ pub fn cli(args: &[String]) -> i32 {
         "pick" => (cmd.clone(), b.ask(json!({"cmd": "pick", "kind": o.pos.get(1).cloned().unwrap_or_default(), "which": o.pos.get(2).cloned().unwrap_or_else(|| "first".into())}), timeout)),
         "ui" => (cmd.clone(), b.ask(json!({"cmd": "ui", "target": rest}), timeout)),
         "kill" => (cmd.clone(), device(b.kill(o.soft))),
-        "launch" => (cmd.clone(), device(b.launch(o.timeout.unwrap_or(90.0)))),
+        "launch" => (cmd.clone(), device(b.launch(if o.no_wait { 0.0 } else { o.timeout.unwrap_or(90.0) }))),
         "home" => (cmd.clone(), device(b.key("home", "KEYCODE_HOME"))),
         "back" => (cmd.clone(), device(b.key("back", "KEYCODE_BACK"))),
         "resume" => (cmd.clone(), device(b.resume())),

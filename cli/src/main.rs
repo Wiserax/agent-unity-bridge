@@ -5,6 +5,8 @@
 //! reloads and editor restarts, so nothing is lost while Unity is busy. See README.md and docs/COMMANDS.md.
 
 mod device;
+#[cfg(test)]
+mod testutil;
 mod project;
 mod steps;
 mod suite;

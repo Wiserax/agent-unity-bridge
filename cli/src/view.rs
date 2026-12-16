@@ -57,23 +57,28 @@ pub fn page(lanes: &BTreeMap<String, String>, grid: Grid) -> String {
     let names: Vec<String> = lanes.keys().cloned().collect();
     let cols = grid_cols(names.len(), grid);
     let panels: String = names.iter().map(|n| format!(
-        "<div class=p><div class=s id=s_{n}>{n}: ...</div><img id=i_{n} alt='{n}'></div>")).collect();
+        "<div class=p><div class=s id=s_{n}>{n}: ...</div><div class=f><img id=i_{n} alt='' hidden><div class=ph id=o_{n}>offline</div></div></div>")).collect();
     format!(r#"<!DOCTYPE html><html><head><meta charset=utf-8><title>lanes</title><style>
 body{{margin:0;background:#111;color:#ddd;font:13px -apple-system,Helvetica,sans-serif}}
 .g{{display:grid;grid-template-columns:repeat({cols},1fr);gap:6px;padding:6px;height:calc(100vh - 12px)}}
-.p{{display:flex;flex-direction:column;min-height:0}}.s{{padding:3px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-.fail{{color:#f66}}.off{{color:#888}}img{{flex:1;min-height:0;object-fit:contain;background:#000;width:100%}}
+.p{{display:flex;flex-direction:column;min-height:0;min-width:0}}
+.s{{padding:3px 4px;white-space:normal;overflow-wrap:anywhere;line-height:1.25;min-height:2.5em;max-height:3.75em;overflow:hidden}}
+[hidden]{{display:none!important}}.fail{{color:#f66}}.off{{color:#888}}.f{{flex:1;min-height:0;position:relative;background:#000}}
+img{{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}}
+.ph{{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#666;font-size:18px;letter-spacing:.1em;text-transform:uppercase}}
 </style></head><body><div class=g>{panels}</div><script>
 const lanes={names:?};
 function fmt(s){{s=Math.max(0,Math.round(s));return Math.floor(s/60)+'m'+String(s%60).padStart(2,'0')}}
-function loop(n){{const i=document.getElementById('i_'+n);const t=Date.now();
- i.onload=i.onerror=()=>setTimeout(()=>loop(n),Math.max(0,500-(Date.now()-t)));i.src='/shot/'+n+'?t='+t}}
+function loop(n){{const i=document.getElementById('i_'+n),o=document.getElementById('o_'+n);const t=Date.now();
+ const again=()=>setTimeout(()=>loop(n),Math.max(0,500-(Date.now()-t)));
+ i.onload=()=>{{i.hidden=false;o.hidden=true;again()}};
+ i.onerror=()=>{{i.hidden=true;o.hidden=false;again()}};i.src='/shot/'+n+'?t='+t}}
 async function status(){{try{{const r=await fetch('/status');const d=await r.json();const now=Date.now()/1000;
  for(const n of lanes){{const e=document.getElementById('s_'+n);const l=(d.lanes||[]).find(x=>x.lane===n);
   if(!d.online[n]){{e.className='s off';e.textContent=n+' '+(d.serials[n]||'')+': off';continue}}
   if(!l){{e.className='s';e.textContent=n+' '+d.serials[n]+': online, no suite status';continue}}
   e.className='s'+(l.fail>0?' fail':'');
-  e.textContent=n+'  '+(l.scenario||'-')+'  '+(l.row||'')+'  '+(l.step||'').slice(0,60)+'  PASS '+l.pass+' FAIL '+l.fail+'  '+fmt(now-l.started)+'  '+(l.state||'')}}
+  e.textContent=n+'  '+(l.state||'')+'  PASS '+l.pass+' FAIL '+l.fail+'  '+fmt(now-l.started)+'  '+(l.scenario||'-')+'  '+(l.row||'')+'  '+(l.step||'').slice(0,60)}}
  }}catch(e){{}}setTimeout(status,1000)}}
 lanes.forEach(loop);status();
 </script></body></html>"#)
@@ -183,6 +188,10 @@ mod tests {
         let p = page(&m, Grid::Row);
         assert_eq!(p.matches("<img id=i_").count(), 3);
         assert!(p.contains("repeat(3,1fr)"));
+        // an offline lane shows a placeholder, never a broken image; the status line wraps instead of clipping
+        assert_eq!(p.matches(">offline</div>").count(), 3);
+        assert!(p.contains("i.hidden=true;o.hidden=false") && p.contains("[hidden]{display:none!important}"));
+        assert!(p.contains("white-space:normal") && !p.contains("text-overflow:ellipsis"));
     }
 
     #[test]

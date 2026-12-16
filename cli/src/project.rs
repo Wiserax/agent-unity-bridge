@@ -100,34 +100,47 @@ fn running_note(running: &[String]) -> String {
 mod tests {
     use super::*;
 
-    fn proj(name: &str) -> String {
-        let d = std::env::temp_dir().join(format!("ub-proj-{}-{name}", std::process::id()));
-        fs::create_dir_all(d.join("Assets")).unwrap();
-        fs::create_dir_all(d.join("ProjectSettings")).unwrap();
-        d.to_string_lossy().into_owned()
+    /// A project folder in its own temp dir (removed on drop); derefs to its path string.
+    struct Proj(crate::testutil::TempDir, String);
+    impl std::ops::Deref for Proj {
+        type Target = String;
+        fn deref(&self) -> &String {
+            &self.1
+        }
+    }
+    fn proj(name: &str) -> Proj {
+        let t = crate::testutil::TempDir::new(&format!("proj-{name}"));
+        fs::create_dir_all(t.path().join("Assets")).unwrap();
+        fs::create_dir_all(t.path().join("ProjectSettings")).unwrap();
+        let s = t.path().to_string_lossy().into_owned();
+        Proj(t, s)
     }
 
     #[test]
     fn order_flag_env_cwd_config() {
         let (a, b, c, d) = (proj("a"), proj("b"), proj("c"), proj("d"));
-        assert_eq!(resolve(Some(&a), Some(&b), Some(&c), Some(&d), &[], false).unwrap().source, Source::Flag);
-        assert_eq!(resolve(None, Some(&b), Some(&c), Some(&d), &[], false).unwrap().source, Source::Env);
+        let (a, b, c, d) = (&*a, &*b, &*c, &*d);
+        assert_eq!(resolve(Some(a), Some(b), Some(c), Some(d), &[], false).unwrap().source, Source::Flag);
+        assert_eq!(resolve(None, Some(b), Some(c), Some(d), &[], false).unwrap().source, Source::Env);
         // the folder beats the config default (it was the other way round before)
-        assert_eq!(resolve(None, None, Some(&c), Some(&d), &[], false).unwrap().path, c);
-        assert_eq!(resolve(None, None, None, Some(&d), &[], false).unwrap().source, Source::Config);
+        assert_eq!(resolve(None, None, Some(c), Some(d), &[], false).unwrap().path, *c);
+        assert_eq!(resolve(None, None, None, Some(d), &[], false).unwrap().source, Source::Config);
     }
 
     #[test]
     fn config_default_never_starts_an_editor() {
         let d = proj("e");
-        assert!(resolve(None, None, None, Some(&d), &[], true).is_err());
+        let d = &*d;
+        assert!(resolve(None, None, None, Some(d), &[], true).is_err());
         let c = proj("f");
-        assert!(resolve(None, None, Some(&c), Some(&d), &[], true).is_ok());
+        let c = &*c;
+        assert!(resolve(None, None, Some(c), Some(d), &[], true).is_ok());
     }
 
     #[test]
     fn config_default_refused_when_editors_run_elsewhere() {
         let (d, other) = (proj("g"), proj("h"));
+        let (d, other) = (d.clone(), other.clone());
         let e = resolve(None, None, None, Some(&d), &[other.clone()], false).unwrap_err();
         assert!(e.contains("ambiguous") && e.contains(&other));
         assert!(resolve(None, None, None, Some(&d), &[d.clone(), other], false).is_ok());

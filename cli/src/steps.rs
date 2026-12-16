@@ -1153,13 +1153,15 @@ impl<'a> Runner<'a> {
         let clickables = self.b.ask(json!({"cmd": "clickables"}), 5.0);
         let texts = self.b.ask(json!({"cmd": "texts"}), 5.0);
         let log = self.b.ask(json!({"cmd": "log", "since": mark, "warnings": true, "max": 25}), 5.0);
-        let logcat_tail: Vec<String> = self.logcat.as_ref().and_then(|p| fs::read(p).ok())
+        let from_file: Vec<String> = self.logcat.as_ref().and_then(|p| fs::read(p).ok())
             .map(|bytes| {
                 let text = String::from_utf8_lossy(&bytes[bytes.len().saturating_sub(64 * 1024)..]).to_string();
                 let lines: Vec<String> = text.lines().map(str::to_string).collect();
                 lines[lines.len().saturating_sub(25)..].to_vec()
             })
             .unwrap_or_default();
+        // no --logcat file (standalone `device run`), or it is empty: ask the device for the last lines
+        let logcat_tail = if from_file.is_empty() { self.b.logcat_tail(25) } else { from_file };
         let doc = json!({"failed": why, "state": state, "clickables": clickables["clickables"], "texts": texts["texts"],
             "game_log": log["entries"], "logcat_tail": logcat_tail});
         let _ = fs::create_dir_all(&dir);
@@ -1295,10 +1297,8 @@ mod tests {
 mod lint_tests {
     use super::*;
 
-    fn file(name: &str, body: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("ub-lint-{}", std::process::id()));
-        fs::create_dir_all(&d).unwrap();
-        let p = d.join(name);
+    fn file(d: &crate::testutil::TempDir, name: &str, body: &str) -> PathBuf {
+        let p = d.path().join(name);
         fs::write(&p, body).unwrap();
         p
     }
@@ -1311,8 +1311,9 @@ mod lint_tests {
 
     #[test]
     fn lint_finds_each_kind_of_problem() {
-        file("lib.steps", "def ok\n  tap \"A\"\nend\n");
-        let p = file("bad.steps", "include lib.steps\nrow A1 \"t\"\n  call ok\n  call missing\n  fly away\n  if phase:menu tap X\n  unless popup:on then\nrow B1 \"u\"\nrow end\nrow end\nrow A1 \"again\"\n  events\n  account state\n  type \"QA L1\"\n  key ENTER\n  screencap s\n");
+        let d = crate::testutil::TempDir::new("lint");
+        file(&d, "lib.steps", "def ok\n  tap \"A\"\nend\n");
+        let p = file(&d, "bad.steps", "include lib.steps\nrow A1 \"t\"\n  call ok\n  call missing\n  fly away\n  if phase:menu tap X\n  unless popup:on then\nrow B1 \"u\"\nrow end\nrow end\nrow A1 \"again\"\n  events\n  account state\n  type \"QA L1\"\n  key ENTER\n  screencap s\n");
         let l = lint(&p).unwrap();
         let all = l.problems.join("\n");
         for want in ["undefined def 'missing'", "unknown step 'fly'", "if/unless without then", "unknown step '(nothing after then)'",
@@ -1327,7 +1328,8 @@ mod lint_tests {
 
     #[test]
     fn clean_file_and_overrides() {
-        let p = file("good.steps", "set HERO KNIGHT\nrow R1 \"x\"\n  hero $HERO\n  finally net on\nrow end\n");
+        let d = crate::testutil::TempDir::new("lint");
+        let p = file(&d, "good.steps", "set HERO KNIGHT\nrow R1 \"x\"\n  hero $HERO\n  finally net on\nrow end\n");
         let l = lint(&p).unwrap();
         assert!(l.problems.is_empty(), "{:?}", l.problems);
         let (mut defs, mut vars) = (HashMap::new(), HashMap::new());
