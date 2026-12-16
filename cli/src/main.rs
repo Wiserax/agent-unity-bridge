@@ -4,7 +4,13 @@
 //! runs it inside the open editor and writes <project>/AgentBridge/outbox/<id>.json. Files survive domain
 //! reloads and editor restarts, so nothing is lost while Unity is busy. See README.md and docs/COMMANDS.md.
 
+mod device;
+mod project;
+mod steps;
+mod suite;
 mod v2;
+mod validate;
+mod view;
 
 use serde_json::{json, Map, Value};
 use std::fs;
@@ -41,14 +47,17 @@ struct Paths {
 }
 
 impl Paths {
+    /// A first guess without refusals (for logging a usage error): the environment, the folder, the config default.
     fn new() -> Paths {
         let env = |key: &str| std::env::var(key).ok().filter(|s| !s.is_empty());
-        let config = env("HOME")
-            .and_then(|home| read_json(&Path::new(&home).join(".config/unity-bridge/config.json")))
-            .unwrap_or(Value::Null);
+        let project = env("UNITY_BRIDGE_PROJECT").or_else(project_around_cwd).or_else(|| config_value("project")).unwrap_or_default();
+        Paths::for_project(project)
+    }
+
+    fn for_project(project: String) -> Paths {
+        let env = |key: &str| std::env::var(key).ok().filter(|s| !s.is_empty());
+        let config = config_json();
         let from_config = |key: &str| config.get(key).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
-        // Order: the environment, the config file, then the Unity project around the current folder.
-        let project = env("UNITY_BRIDGE_PROJECT").or_else(|| from_config("project")).or_else(project_around_cwd).unwrap_or_default();
         let unity_app = env("UNITY_BRIDGE_APP").or_else(|| from_config("unityApp")).unwrap_or_else(|| {
             let version = fs::read_to_string(Path::new(&project).join("ProjectSettings/ProjectVersion.txt"))
                 .ok()
@@ -81,6 +90,29 @@ impl Paths {
             unity_app,
         }
     }
+}
+
+fn config_json() -> Value {
+    std::env::var("HOME").ok()
+        .and_then(|home| read_json(&Path::new(&home).join(".config/unity-bridge/config.json")))
+        .unwrap_or(Value::Null)
+}
+
+fn config_value(key: &str) -> Option<String> {
+    config_json().get(key).and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string)
+}
+
+/// The projects of the visible editors running now (from their -projectPath).
+fn running_projects() -> Vec<String> {
+    let out = Command::new("ps").args(["-axww", "-o", "pid=,command="]).output();
+    let text = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let mut v: Vec<String> = text.lines().map(str::trim).filter(|l| is_editor_line(l))
+        .filter_map(|l| l.split_once(' ').map(|x| x.1))
+        .filter(|c| !c.to_lowercase().contains("-batchmode") && !c.to_lowercase().contains("assetimportworker"))
+        .filter_map(project::project_arg).collect();
+    v.sort();
+    v.dedup();
+    v
 }
 
 /// The Unity project (a folder with Assets and ProjectSettings) that contains the current folder.
@@ -180,7 +212,9 @@ fn editor_processes(p: &Paths) -> (Vec<i64>, Vec<i64>) {
         }
         let (pid, command) = line.split_once(' ').unwrap_or((line, ""));
         let low = command.to_lowercase();
-        if !low.contains("-projectpath") || !low.contains(&project) || low.contains("assetimportworker") {
+        // the exact -projectPath, not a substring: an editor on AutoGladiators_rp is not one on AutoGladiators
+        let same = project::project_arg(command).map(|a| project::canon(&a).to_lowercase() == project).unwrap_or(false);
+        if !same || low.contains("assetimportworker") {
             continue;
         }
         let pid = pid.parse::<i64>().unwrap_or(0);
@@ -582,6 +616,7 @@ fn print_result(result: &Value, verbose: bool) {
 #[derive(Default)]
 struct Args {
     command: String,
+    project: Option<String>,
     positional: Vec<String>,
     timeout: Option<f64>,
     json: bool,
@@ -634,7 +669,7 @@ const TEXT_COMMANDS: &[&str] = &["run", "kit", "console", "get", "set", "add-com
 
 /// (flag, takes a value) allowed for each command; --timeout, --json, --verbose are common to all.
 fn options_for(command: &str) -> Vec<(&'static str, bool)> {
-    let mut list = vec![("--timeout", true), ("--json", false), ("--verbose", false), ("--help", false), ("--no-restart", false)];
+    let mut list = vec![("--timeout", true), ("--json", false), ("--verbose", false), ("--help", false), ("--no-restart", false), ("--project", true)];
     if !matches!(command, "status" | "result") {
         list.push(("--force", false));
     }
@@ -668,7 +703,9 @@ fn usage_error(message: &str) -> ! {
 }
 
 fn print_help() {
-    println!("usage: unity-bridge <command> [options]   (manual: UNITY-BRIDGE.md next to this tool)\n");
+    println!("usage: unity-bridge <command> [options]   (manual: UNITY-BRIDGE.md next to this tool)");
+    println!("Anything slow, missing, wrong or confusing in this tool: say it in one line, it is how the tool gets better:");
+    println!("  unity-bridge feedback [--area editor|device|suite|view] \"what happened\"   (any folder; --list shows them)\n");
     println!("  open [--force]                     start the editor if it is not running, wait for the bridge");
     println!("  status                             editor state");
     println!("  refresh                            import changed files, wait for the compiler, list errors");
@@ -702,12 +739,18 @@ fn print_help() {
     println!("  set OBJECT Component.field VALUE   e.g. set Hero Rigidbody.mass 5; set Assets/Data/X.asset hp 10 [--save]");
     println!("  add-component OBJECT TYPE | remove-component OBJECT TYPE   [--save]");
     println!("                                     OBJECT: scene name or path end, Assets/X.prefab[:Child/Path], or an asset path");
+    println!("\ndevices, suites and the lanes window (no Unity project needed):");
+    println!("  device [--serial S] [--port P] CMD  a dev build on an emulator/phone through its DeviceBridge: state, tap, wait, events,");
+    println!("                                     account, type, screencap, logcat, boot AVD [--snapshot N], snapshot save|load, run/lint .steps");
+    println!("  suite plan|run|verdict|validate    a release suite over N emulator lanes (unity-bridge suite --help)");
+    println!("  lanes view                         one window with the live screens and status of up to four lanes");
     println!("\nmake the bridge better:");
-    println!("  feedback \"text\"                    one line on what was slow, missing, wrong or confusing in the bridge");
+    println!("  feedback [--area A] \"text\"         one line on what was slow, missing, wrong or confusing (works in any folder)");
     println!("  report [--days N]                  where the editor time went, cheap-command share, habits caught, feedback");
     println!("  hook remind | hook guard           for agent harness hooks: print the rules at session start; block direct Unity commands");
     println!("\ncommon: --timeout S, --json, --verbose / -v, --force (run even while a human is in Play mode or a scene is unsaved)");
-    println!("project: UNITY_BRIDGE_PROJECT, else ~/.config/unity-bridge/config.json, else the Unity project around the current folder");
+    println!("project: --project PATH, else UNITY_BRIDGE_PROJECT, else the Unity project around the current folder, else the config");
+    println!("         default (~/.config/unity-bridge/config.json), refused when editors run on other projects, never used by open/restart");
 }
 
 fn parse_args() -> Args {
@@ -783,6 +826,7 @@ fn parse_args() -> Args {
         let number = |v: &str| v.parse::<f64>().unwrap_or_else(|_| usage_error(&format!("argument {flag}: invalid float value: '{v}'")));
         match flag {
             "--timeout" => args.timeout = Some(number(&value)),
+            "--project" => args.project = Some(value),
             "--settle" => args.settle = Some(number(&value)),
             "--json" => args.json = true,
             "--verbose" => args.verbose = true,
@@ -834,7 +878,7 @@ fn parse_args() -> Args {
         "result" => (1, 1, "id"),
         "run" => (0, 2, "file"),
         "dump" => (0, 1, "object"),
-        "feedback" => (1, 200, "text"),
+        "feedback" => (0, 200, "text"),
         "hook" => (1, 1, "remind|guard"),
         "tap" | "active" | "timescale" | "wait" => (1, 1, "target"),
         "get" => (1, 2, "object"),
@@ -1076,24 +1120,96 @@ fn main() {
         // A closed pipe (unity-bridge ... | head) ends the client quietly instead of a panic.
         signal(13, 0);
     }
+    let raw: Vec<String> = std::env::args().skip(1).collect();
+    // Device and suite commands need no Unity project and no editor.
+    // Called as `devbridge` (a link to this binary): the device CLI, so the legacy harnesses keep working.
+    let argv0 = std::env::args().next().unwrap_or_default();
+    if Path::new(&argv0).file_name().map_or(false, |n| n == "devbridge") {
+        std::process::exit(device::cli(&raw));
+    }
+    match raw.first().map(String::as_str) {
+        Some("device") => std::process::exit(device::cli(&raw[1..])),
+        Some("suite") => std::process::exit(suite::cli(&raw[1..])),
+        Some("lanes") => std::process::exit(lanes_cli(&raw[1..])),
+        _ => {}
+    }
+    if raw.first().map(String::as_str) == Some("feedback") {
+        // feedback works anywhere: no project needed (device and suite work has none)
+        std::process::exit(v2::feedback_cli(&raw[1..]));
+    }
     let args = parse_args();
-    let p = Paths::new();
     if args.command == "hook" {
-        std::process::exit(v2::hook(&p, &args.positional[0]));
+        std::process::exit(v2::hook(&Paths::new(), &args.positional[0]));
     }
-    if p.project.is_empty() {
-        eprintln!("no Unity project: run inside one, set UNITY_BRIDGE_PROJECT, or put {{\"project\": \"/path\"}} in ~/.config/unity-bridge/config.json");
-        std::process::exit(EXIT_NOT_RUNNING);
-    }
+    let env_project = std::env::var("UNITY_BRIDGE_PROJECT").ok();
+    let cwd_project = project_around_cwd();
+    let config_project = config_value("project");
+    let starts_editor = matches!(args.command.as_str(), "open" | "restart");
+    let running = if args.project.is_none() && env_project.as_deref().map_or(true, str::is_empty) && cwd_project.is_none() { running_projects() } else { vec![] };
+    let p = match project::resolve(args.project.as_deref(), env_project.as_deref(), cwd_project.as_deref(), config_project.as_deref(), &running, starts_editor) {
+        Ok(r) => {
+            if r.source == project::Source::Config && !args.json {
+                eprintln!("project: {} (from {})", r.path, r.source.name());
+            }
+            Paths::for_project(r.path)
+        }
+        Err(e) => {
+            eprintln!("unity-bridge: {e}");
+            std::process::exit(EXIT_NOT_RUNNING);
+        }
+    };
     let code = match args.command.as_str() {
         "open" => cmd_open(&p, &args),
         "result" => cmd_result(&p, &args),
         "restart" => v2::restart(&p, &args, &cmd_open),
-        "feedback" => v2::feedback(&p, &args),
         "report" => v2::report(&p, &args),
         _ => run(&p, &args),
     };
     std::process::exit(code);
+}
+
+/// `lanes view`: the live screens of up to four lanes in one window.
+fn lanes_cli(raw: &[String]) -> i32 {
+    let usage = "usage: unity-bridge lanes view [--plan scenarios.json | --lanes L1=emulator-5554,...] [--out RUN_DIR] [--port 8765] [--open]";
+    if raw.first().map(String::as_str) != Some("view") {
+        eprintln!("{usage}");
+        return 2;
+    }
+    let mut f: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut i = 1;
+    while i < raw.len() {
+        let a = raw[i].clone();
+        if a == "--open" {
+            f.insert(a, String::new());
+        } else if matches!(a.as_str(), "--plan" | "--lanes" | "--out" | "--port") && i + 1 < raw.len() {
+            f.insert(a, raw[i + 1].clone());
+            i += 1;
+        } else {
+            eprintln!("lanes view: unknown or incomplete option {a}\n{usage}");
+            return 2;
+        }
+        i += 1;
+    }
+    let lanes = if let Some(spec) = f.get("--lanes") {
+        match view::parse_lanes(spec) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("lanes view: {e}");
+                return 2;
+            }
+        }
+    } else {
+        let plan = f.get("--plan").cloned().unwrap_or_else(|| "scenarios.json".into());
+        match suite::Plan::load(Path::new(&plan)) {
+            Ok(p) => p.lanes.values().filter(|l| l.build == "dev").take(4).map(|l| (l.name.clone(), l.serial.clone())).collect(),
+            Err(e) => {
+                eprintln!("lanes view: {e} (or give --lanes L1=emulator-5554,...)");
+                return 2;
+            }
+        }
+    };
+    let port = f.get("--port").and_then(|p| p.parse().ok()).unwrap_or(8765);
+    view::serve(view::ViewCfg { port, lanes, out: f.get("--out").map(PathBuf::from), min_frame_ms: 400 }, f.contains_key("--open"))
 }
 
 fn run(p: &Paths, args: &Args) -> i32 {

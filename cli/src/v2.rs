@@ -524,19 +524,91 @@ pub fn log_tip(p: &Paths, command: &str, tip: &str) {
     append(&Path::new(&p.project).join("AgentBridge/tips.log"), &format!("{} {kind} {command}", day_of(now_secs())));
 }
 
-/// `unity-bridge feedback "text"`: one line from an agent about what the bridge made slow, wrong or impossible.
-pub fn feedback(p: &Paths, args: &Args) -> i32 {
-    let text = args.positional.join(" ").replace('\n', " ");
+pub const FEEDBACK_AREAS: &[&str] = &["editor", "device", "suite", "view", "docs", "other"];
+
+/// The one feedback store per machine (the Mac agent's is on the Mac): ~/.config/unity-bridge/feedback.log.
+pub fn feedback_store() -> Option<PathBuf> {
+    std::env::var("HOME").ok().map(|h| Path::new(&h).join(".config/unity-bridge/feedback.log"))
+}
+
+/// One store line: `PROJECT | DAY pid N | [AREA] text` (PROJECT is `-` outside a project; old lines have no [AREA]).
+pub fn feedback_line(project: &str, day: &str, pid: u32, area: &str, text: &str) -> String {
+    let flat: String = text.replace(['\n', '\r'], " ").split_whitespace().collect::<Vec<_>>().join(" ");
+    format!("{} | {day} pid {pid} | [{area}] {flat}", if project.is_empty() { "-" } else { project })
+}
+
+/// `unity-bridge feedback [--area A] "text"` and `unity-bridge feedback --list [--days N] [--area A]`.
+/// Works in any folder: no project needed. Inside a project the line also goes to its AgentBridge/feedback.log,
+/// which `report` reads.
+pub fn feedback_cli(raw: &[String]) -> i32 {
+    let usage = "usage: unity-bridge feedback [--area editor|device|suite|view|docs|other] \"what was slow, missing, wrong or confusing\"\n       unity-bridge feedback --list [--days N] [--area A]";
+    let (mut area, mut list, mut days, mut words) = (None::<String>, false, 3650u64, vec![]);
+    let mut i = 0;
+    while i < raw.len() {
+        match raw[i].as_str() {
+            "--area" if i + 1 < raw.len() => {
+                area = Some(raw[i + 1].clone());
+                i += 1;
+            }
+            "--list" => list = true,
+            "--days" if i + 1 < raw.len() => {
+                days = raw[i + 1].parse().unwrap_or(7);
+                i += 1;
+            }
+            "-h" | "--help" => {
+                println!("{usage}");
+                return 0;
+            }
+            w => words.push(w.to_string()),
+        }
+        i += 1;
+    }
+    if let Some(a) = &area {
+        if !FEEDBACK_AREAS.contains(&a.as_str()) {
+            eprintln!("feedback: area '{a}' is not one of {}\n{usage}", FEEDBACK_AREAS.join(", "));
+            return 2;
+        }
+    }
+    let Some(store) = feedback_store() else {
+        eprintln!("feedback: no HOME");
+        return 2;
+    };
+    if list {
+        let since = day_of(now_secs().saturating_sub(days * 86_400));
+        let text = fs::read_to_string(&store).unwrap_or_default();
+        let mut n = 0;
+        for line in text.lines() {
+            let parts: Vec<&str> = line.splitn(3, " | ").collect();
+            let day = parts.get(1).map(|d| d.chars().take(10).collect::<String>()).unwrap_or_default();
+            if day < since {
+                continue;
+            }
+            if let Some(a) = &area {
+                if !parts.get(2).map_or(false, |x| x.starts_with(&format!("[{a}]"))) {
+                    continue;
+                }
+            }
+            println!("{line}");
+            n += 1;
+        }
+        println!("feedback: {n} line(s) in {}", store.display());
+        return 0;
+    }
+    let text = words.join(" ");
     if text.trim().is_empty() {
-        eprintln!("feedback needs a sentence: what was slow, missing, wrong or confusing in the bridge");
+        eprintln!("feedback needs a sentence: what was slow, missing, wrong or confusing\n{usage}");
         return 2;
     }
-    let line = format!("{} pid {} | {}", day_of(now_secs()), std::process::id(), text.trim());
-    append(&Path::new(&p.project).join("AgentBridge/feedback.log"), &line);
-    if let Ok(home) = std::env::var("HOME") {
-        append(&Path::new(&home).join(".config/unity-bridge/feedback.log"), &format!("{} | {line}", p.project));
+    let project = std::env::var("UNITY_BRIDGE_PROJECT").ok().filter(|p| !p.is_empty()).or_else(crate::project_around_cwd).unwrap_or_default();
+    let area = area.unwrap_or_else(|| if project.is_empty() { "other".into() } else { "editor".into() });
+    let day = day_of(now_secs());
+    let line = feedback_line(&project, &day, std::process::id(), &area, &text);
+    append(&store, &line);
+    if !project.is_empty() {
+        let local = line.splitn(2, " | ").nth(1).unwrap_or(&line).to_string();
+        append(&Path::new(&project).join("AgentBridge/feedback.log"), &local);
     }
-    println!("feedback: saved, thank you. It is read in the next bridge review (unity-bridge report).");
+    println!("feedback: saved to {} ({area}). It is read in the next bridge review: unity-bridge feedback --list", store.display());
     0
 }
 
