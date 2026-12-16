@@ -473,7 +473,9 @@ and runs it inside the game, also in Play mode, with no compile and no domain re
         if temporary && repeats(p, &format!("tip-execute:{class}"), 600) == 1 {
             tips.push(format!("{class} is a new script that is not in git. {RUN_HINT}"));
         }
-        if repeats(p, &format!("execute:{method}"), 60) == 5 {
+        // the same method with different arguments is a sequence of steps, not polling (Mac feedback 2026-12-14)
+        let arg = args.positional.get(1).cloned().unwrap_or_default();
+        if repeats(p, &format!("execute:{method}:{arg}"), 60) == 5 {
             tips.push("the same execute 5 times in a minute looks like polling. Wait inside the editor in ONE call: `unity-bridge wait \"active:NAME\" --timeout S`, \
 or a `unity-bridge run` snippet with `yield return Kit.Until(() => condition, S, \"what\");`.".to_string());
         }
@@ -732,7 +734,9 @@ One `run` with `yield return Kit.Until(() => condition, seconds, \"what\");` doe
 - A screenshot is proof, taken once when the state is known; never a way to find out where the game is.\n\
 - What went wrong (compile errors, exceptions, warnings): `unity-bridge console`, not the Editor.log.\n\
 - Do not change scripts in a project whose editor is in Play mode (`unity-bridge status` first).\n\
-- When the bridge was slow, wrong or missing something: `unity-bridge feedback \"what happened\"`.";
+- Emulators and phones (dev builds): `unity-bridge device ...`; release suites: `unity-bridge suite plan|run|validate`.\n\
+- Every time the bridge cost you time (slow, wrong, missing, confusing): one line, any folder, \
+`unity-bridge feedback --area editor|device|suite \"what happened\"`.";
 
 fn relevant(p: &Paths, cwd: &str) -> bool {
     let markers: Vec<String> = std::env::var("UNITY_BRIDGE_REMIND_IN").ok()

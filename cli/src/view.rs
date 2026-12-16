@@ -132,7 +132,12 @@ pub fn serve(cfg: ViewCfg, open: bool) -> i32 {
     let url = format!("http://127.0.0.1:{}/", cfg.port);
     println!("lanes view: {url}  ({} lanes: {})", cfg.lanes.len(), cfg.lanes.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(", "));
     if open {
-        let _ = std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(&url).spawn();
+        // macOS: -g opens it in the background, the browser does not come to the front
+        let mut c = std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" });
+        if cfg!(target_os = "macos") {
+            c.arg("-g");
+        }
+        let _ = c.arg(&url).spawn();
     }
     let html = Arc::new(page(&cfg.lanes));
     let cfg = Arc::new(cfg);

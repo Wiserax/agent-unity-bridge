@@ -726,7 +726,7 @@ device: kill [--soft] | launch [--timeout S] | home | resume | back | net off|on
         type \"TEXT\" | key KEYCODE | screencap OUT.png | logcat [--out FILE] [--crash] [--clear]   (adb; release builds too)
 emulator: boot AVD [--console-port 5554] [--snapshot NAME] [--wipe] [--window] | snapshot save|load|list|delete [NAME]
         | shutdown | devices
-smoke:  dump | check NAME | cheat [NAME] | gacha CMD | single | lang CODE | inventory [close] | hero WHICH
+smoke:  dump | check NAME | cheat [NAME] | devmatch scale N|skip (dev server fast test, needs the game patch) | gacha CMD | single | lang CODE | inventory [close] | hero WHICH
         style WHICH|action | pick artifact ID|first | pick card N | ui TARGET | reset   (DeviceBridgeSmoke)
 steps:  run FILE.steps [--out DIR] [--rows A1,B2] [--report result.json] [--junit junit.xml] [--logcat FILE]
         lint FILE.steps...   (every verb known, every call has its def, every row closed; no device needed)
@@ -1042,6 +1042,11 @@ pub fn cli(args: &[String]) -> i32 {
         "dump" | "single" | "reset" => (cmd.clone(), b.ask(json!({"cmd": cmd}), timeout)),
         "check" => (cmd.clone(), b.ask(json!({"cmd": "check", "name": rest}), timeout)),
         "cheat" => (cmd.clone(), b.ask(json!({"cmd": "cheat", "name": rest, "list": rest.trim().is_empty()}), timeout)),
+        "devmatch" => {
+            let op = o.pos.get(1).cloned().unwrap_or_else(|| usage("devmatch scale N | devmatch skip"));
+            let v: f64 = o.pos.get(2).and_then(|x| x.parse().ok()).unwrap_or(1.0);
+            (cmd.clone(), b.ask(json!({"cmd": "devmatch", "op": op, "value": v}), timeout))
+        }
         "gacha" => (cmd.clone(), b.ask(json!({"cmd": "gacha", "command": rest}), timeout.max(70.0))),
         "lang" => (cmd.clone(), b.ask(json!({"cmd": "lang", "code": rest.trim()}), timeout)),
         "inventory" => (cmd.clone(), b.ask(json!({"cmd": "inventory", "what": if rest.trim().is_empty() { "open" } else { rest.trim() }}), timeout)),

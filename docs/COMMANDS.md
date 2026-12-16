@@ -174,10 +174,33 @@ The client prints a `tip:` line when it sees an expensive habit, on the very cal
 
 | Command | What it does |
 |---|---|
-| `feedback "text"` | One line from an agent about what was slow, missing, wrong or confusing. Saved in `AgentBridge/feedback.log` and `~/.config/unity-bridge/feedback.log`. |
+| `feedback [--area editor\|device\|suite\|view\|docs\|other] "text"` | One line from an agent about what was slow, missing, wrong or confusing. Works in any folder. Saved in `~/.config/unity-bridge/feedback.log`, and in `AgentBridge/feedback.log` when run inside a project. **Agents: write one line whenever the bridge cost you time.** |
+| `feedback --list [--days N] [--area A]` | Reads the lines back. |
 | `report [--days N]` | Per day: commands, editor hours, queued hours, compiles and their average time, median Play entry, the share of work done with `run` and kit commands instead of `execute`, screenshots. Then the habits the tips caught, the slowest commands and the feedback lines. This is the page to read before improving the bridge. |
 
 **Feedback nobody has to give.** Most agents will not write feedback, so the client records what they do instead, in `AgentBridge/misses.log`: every command or flag typed that does not exist (a wish, or a confusing name), every snippet that did not compile with its first error (a missing or confusing API), and every command the editor could not do (a tap that found nothing, a wait that timed out). `report` counts equal cases together and lists the most frequent first.
+
+## Devices, suites and the lanes view
+
+```
+unity-bridge device [--serial S] [--port P] COMMAND     # a dev build on an emulator or phone, or Play mode
+unity-bridge device run FILE.steps [--rows A1] [--out DIR] [--logcat FILE]
+unity-bridge device lint FILE.steps...
+unity-bridge suite plan [--lanes L1,L2,L3] [--schedule static|steal|both]     # dry run, no device
+unity-bridge suite run --builds builds.json --out DIR [--schedule steal] [--avds L1=AVD,...] [--snapshot NAME]
+unity-bridge suite validate scenarios.json DIR/results.json
+unity-bridge lanes view --plan scenarios.json --out DIR [--open]
+```
+
+`device` speaks the game's DeviceBridge (one JSON line per request on 127.0.0.1:47800, forwarded with adb): state,
+taps, waits, log, events, account, screenshots, and adb verbs (kill, launch, type, key, net, logcat, screencap, boot and
+snapshots) that also work on release builds. A `devbridge` link to `unity-bridge` behaves as the old game-repo CLI.
+`suite` runs a release suite (`suites/release-104/`) over N emulators; a failed row leaves `fail_bundle.json` next to its
+log. `lanes view` is one local page with the live screens of up to four lanes and their status lines. Full help:
+`unity-bridge device --help`, `unity-bridge suite --help`; design and status: [ITERATION_2.md](ITERATION_2.md).
+
+**Which project.** `--project PATH`, then `UNITY_BRIDGE_PROJECT`, then the project around the current folder, then the
+config default. The default is never used to start an editor, and is refused while editors on other projects run.
 
 ## Where things are
 

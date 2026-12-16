@@ -64,7 +64,7 @@ macro_rules! say {
 pub const STEP_VERBS: &[&str] = &[
     "tap", "tap?", "wait", "expect", "if", "unless", "repeat", "call", "needs", "require", "sleep", "mark", "shot", "shots3",
     "note", "fail", "skip", "sounds", "fault", "state", "texts", "clickables", "ping", "log", "kill", "launch", "home", "back",
-    "resume", "net", "install", "echo", "cheat", "gacha", "single", "lang", "inventory", "hero", "style", "pick", "reset", "ui",
+    "resume", "net", "install", "echo", "cheat", "devmatch", "gacha", "single", "lang", "inventory", "hero", "style", "pick", "reset", "ui",
     "dump", "check", "let", "allow_error", "events", "account", "type", "key", "screencap",
 ];
 
@@ -995,6 +995,10 @@ impl<'a> Runner<'a> {
             "install" => dev(self.b.install(&w[1])),
             // ---- fast smoke verbs (game side: DeviceBridgeSmoke) -----------------------------------------------------------
             "cheat" => self.game(json!({"cmd": "cheat", "name": w[1..].join(" ")}), 10.0, &at).map(|_| ()),
+            "devmatch" => {
+                let v: f64 = w.get(2).and_then(|x| x.parse().ok()).unwrap_or(1.0);
+                self.game(json!({"cmd": "devmatch", "op": w.get(1).cloned().unwrap_or_default(), "value": v}), 10.0, &at).map(|_| ())
+            }
             "gacha" => self.game(json!({"cmd": "gacha", "command": w[1..].join(" ")}), 70.0, &at).map(|_| ()),
             "single" => self.game(json!({"cmd": "single"}), 10.0, &at).map(|_| ()),
             "lang" => self.game(json!({"cmd": "lang", "code": w.get(1).cloned().unwrap_or_default()}), 25.0, &at).map(|_| ()),

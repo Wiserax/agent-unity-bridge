@@ -1,0 +1,146 @@
+diff -ruN a/Assets/Scripts/Dev/DeviceBridge/DeviceBridgeSmoke.cs b/Assets/Scripts/Dev/DeviceBridge/DeviceBridgeSmoke.cs
+--- a/Assets/Scripts/Dev/DeviceBridge/DeviceBridgeSmoke.cs
++++ b/Assets/Scripts/Dev/DeviceBridge/DeviceBridgeSmoke.cs
+@@ -51,7 +51,7 @@
+ /// </summary>
+ public static class DeviceBridgeSmoke
+ {
+-	public static readonly string[] Commands = { "dump", "check", "cheat", "gacha", "single", "lang", "inventory", "hero", "style", "pick", "ui", "reset" };
++	public static readonly string[] Commands = { "dump", "check", "cheat", "gacha", "single", "lang", "inventory", "hero", "style", "pick", "ui", "reset", "devmatch" };
+ 
+ 	public static bool Handles(string cmd) => Array.IndexOf(Commands, cmd) >= 0;
+ 
+@@ -93,6 +93,7 @@
+ 				return Retry(request, () => Pick(kind, which), (float?) args["timeout"] ?? 5f, cmd);
+ 			}
+ 			case "ui": return DeviceBridgeCommands.Ok(cmd, started, Ui((string) args["target"] ?? string.Empty));
++			case "devmatch": return DeviceBridgeCommands.Ok(cmd, started, DevMatch((string) args["op"] ?? string.Empty, (float?) args["value"] ?? 1f));
+ 			case "reset":
+ 				DeviceBridgeSignals.Reset();
+ 				return DeviceBridgeCommands.Ok(cmd, started, new JObject { ["reset"] = "emoji counters" });
+@@ -786,6 +787,28 @@
+ 	}
+ 
+ 	/// <summary>A Single Player match against bots, started as the editor's Single Player cheat does (no matchmaker, no server).</summary>
++	/// <summary>
++	/// Dev fast test mode on a dedicated-server match: "scale" (0.25-20) or "skip" (the state timer to 0). The server applies it
++	/// only when DevMatchControl.Allowed there; the answer cannot tell, so callers check the effect (timescale in state, phase).
++	/// </summary>
++	private static JObject DevMatch(string op, float value)
++	{
++		BattleStateHolder holder = UnityEngine.Object.FindFirstObjectByType<BattleStateHolder>();
++		if (holder == null || !holder.IsClientStarted)
++			return new JObject { ["error"] = "no match" };
++		switch (op)
++		{
++			case "scale":
++				holder.DevMatchControlRpc((byte) DevMatchControl.Op.TimeScale, value);
++				return new JObject { ["sent"] = "scale", ["value"] = value };
++			case "skip":
++				holder.DevMatchControlRpc((byte) DevMatchControl.Op.SkipState, 0f);
++				return new JObject { ["sent"] = "skip" };
++			default:
++				return new JObject { ["error"] = "devmatch op: scale or skip" };
++		}
++	}
++
+ 	private static JObject Single()
+ 	{
+ 		if (!GameStateProbe.IsMenu()) return new JObject { ["error"] = "single starts from the menu" };
+diff -ruN a/Assets/Scripts/Gameplay/Battle/BattleState/BattleStateHolder.cs b/Assets/Scripts/Gameplay/Battle/BattleState/BattleStateHolder.cs
+--- a/Assets/Scripts/Gameplay/Battle/BattleState/BattleStateHolder.cs
++++ b/Assets/Scripts/Gameplay/Battle/BattleState/BattleStateHolder.cs
+@@ -1,5 +1,6 @@
+ using Dreamcore.Gameplay.Schools;
+ using Dreamcore.Infrastructure.Connection;
++using FishNet.Object;
+ using FishNet.Object.Synchronizing;
+ 
+ namespace Dreamcore.Gameplay.Battle
+@@ -24,6 +25,31 @@
+ 		public readonly SyncList<SchoolId> AvailableSchools = new();
+ 		public readonly SyncList<SchoolId> BlockedSchools = new();
+ 
++		/// <summary>
++		/// Dev test control (DevMatchControl.cs): match time scale or skip the current state, sent by the device bridge of a
++		/// development client. Present in every build so the RPC tables of clients and servers stay identical; the server
++		/// ignores it unless DevMatchControl.Allowed (development UGS environment and DEV_MATCH_CONTROL=1 on the server).
++		/// </summary>
++		[ServerRpc(RequireOwnership = false)]
++		public void DevMatchControlRpc(byte op, float value)
++		{
++			if (!DevMatchControl.Allowed)
++				return;
++
++			switch ((DevMatchControl.Op) op)
++			{
++				case DevMatchControl.Op.TimeScale:
++					float scale = DevMatchControl.ClampScale(value);
++					UnityEngine.Time.maximumDeltaTime = DevMatchControl.MaximumDeltaTime(scale);
++					MatchTimeScale.Value = scale;
++					break;
++				case DevMatchControl.Op.SkipState:
++					if (HasStateTimer.Value)
++						StateTimer.Value = 0f;
++					break;
++			}
++		}
++
+ #if UNITY_EDITOR
+ 		private int _skipKeyFrame = -2;
+ 		private int _lastSkipFrame = -2;
+diff -ruN a/Assets/Scripts/Gameplay/Battle/BattleState/DevMatchControl.cs b/Assets/Scripts/Gameplay/Battle/BattleState/DevMatchControl.cs
+--- a/Assets/Scripts/Gameplay/Battle/BattleState/DevMatchControl.cs
++++ b/Assets/Scripts/Gameplay/Battle/BattleState/DevMatchControl.cs
+@@ -0,0 +1,51 @@
++using System;
++using Dreamcore.Integrations;
++using UnityEngine;
++
++namespace Dreamcore.Gameplay.Battle
++{
++	/// <summary>
++	/// Dev-only fast test mode for dedicated-server matches (agent-unity-bridge, docs/proposals/dev-fast-match.md).
++	/// The server honours BattleStateHolder.DevMatchControlRpc only when all of these hold:
++	/// 1. it is a server or editor build (ApiKeys.TryGetEnvironment exists only there; a client build compiles Allowed = false);
++	/// 2. the UGS environment of the process is "development" (production servers run UGS_ENVIRONMENT=production);
++	/// 3. the deployment sets DEV_MATCH_CONTROL=1 (set on the 0.5.0-dev Edgegap app version only).
++	/// The only sender is the device bridge, compiled into development clients only (DeviceBridgeReleaseExclusionTests).
++	/// </summary>
++	public static class DevMatchControl
++	{
++		public enum Op : byte
++		{
++			TimeScale = 1,
++			SkipState = 2,
++		}
++
++		public const string EnvironmentVariable = "DEV_MATCH_CONTROL";
++		public const float MinScale = 0.25f;
++		public const float MaxScale = 20f;
++
++		private static readonly Lazy<bool> _allowed = new(Resolve);
++
++		public static bool Allowed => _allowed.Value;
++
++		public static float ClampScale(float value) =>
++			float.IsNaN(value) || float.IsInfinity(value) ? 1f : Mathf.Clamp(value, MinScale, MaxScale);
++
++		/// <summary>Keeps one frame step at about 1/60 s of game time at high scales (Unity caps a frame at maximumDeltaTime).</summary>
++		public static float MaximumDeltaTime(float scale) => Mathf.Max(0.3333333f, scale / 60f);
++
++		private static bool Resolve()
++		{
++#if UNITY_SERVER || UNITY_EDITOR
++			if (Environment.GetEnvironmentVariable(EnvironmentVariable) != "1")
++				return false;
++			if (!ApiKeys.TryGetEnvironment(out string environmentName, out _) || environmentName != ApiKeys.DevelopmentEnvironmentName)
++				return false;
++			Debug.Log($"[DevMatchControl] enabled: {EnvironmentVariable}=1 in {environmentName}");
++			return true;
++#else
++			return false;
++#endif
++		}
++	}
++}

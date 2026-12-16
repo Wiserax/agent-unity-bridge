@@ -418,7 +418,9 @@ fn send_full(p: &Paths, command: &str, fields: Map<String, Value>, request_timeo
         if last_alive_check.elapsed() > Duration::from_secs(10) {
             last_alive_check = Instant::now();
             if let Some(age) = heartbeat_age(p) {
-                if age > 30.0 && !warned_stale {
+                // builds (IL2CPP: 2-7 min) and long test runs block the main thread on purpose: warn later for them
+                let stale_after = if matches!(command, "execute" | "run-tests" | "refresh") { 240.0 } else { 30.0 };
+                if age > stale_after && !warned_stale {
                     warned_stale = true;
                     eprintln!("note: the editor has not ticked for {age:.0} s (busy, or blocked by a dialog)");
                     if let Some(dialog) = system_dialog_text() {

@@ -60,6 +60,9 @@ More options (Unity package, config file, Linux servers): [docs/HOW_IT_WORKS.md]
 | Inspector edits | `get`, `set`, `add-component`, `remove-component` |
 | Code | `run FILE.cs`, `run -e 'code'`, `run-tests EditMode\|PlayMode` |
 | Capture | `screenshot PATH`, `--camera`, `--scene-view`, `--angles` |
+| Devices | `device COMMAND` (a dev build on an emulator or phone: state, tap, wait, events, account, type, logcat, boot, snapshots), `device run FILE.steps` |
+| Suites | `suite plan`, `suite run` (N emulators, `--schedule steal`), `suite validate`, `lanes view` |
+| Feedback | `feedback "what cost you time"`: one line, any folder. Agents, please use it |
 
 All commands, options and exit codes: [docs/COMMANDS.md](docs/COMMANDS.md).
 
